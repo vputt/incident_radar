@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"incidentradar/internal/config"
@@ -17,11 +18,12 @@ import (
 
 func TestRun(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "access.log")
-	if err := os.WriteFile(path, []byte("first log line\nsecond log line\n"), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(validLogLine+"\n"), 0o600); err != nil {
 		t.Fatalf("os.WriteFile() error = %v", err)
 	}
+	var warnings bytes.Buffer
 
-	result, err := Run(t.Context(), config.Config{Path: path}, &http.Client{})
+	result, err := Run(t.Context(), config.Config{Path: path}, &http.Client{}, &warnings)
 	if err != nil {
 		t.Fatalf("Run() error = %v", err)
 	}
@@ -29,6 +31,45 @@ func TestRun(t *testing.T) {
 	wantFiles := []string{path}
 	if !slices.Equal(result.Files, wantFiles) {
 		t.Errorf("Run() Files = %q, want %q", result.Files, wantFiles)
+	}
+
+	if result.Statistics.TotalRequests != 1 {
+		t.Errorf("Run() TotalRequests = %d, want 1", result.Statistics.TotalRequests)
+	}
+
+	if result.Statistics.ResponseSize.Max != 500 {
+		t.Errorf("Run() ResponseSize.Max = %d, want 500", result.Statistics.ResponseSize.Max)
+	}
+
+	if warnings.Len() != 0 {
+		t.Errorf("Run() warnings = %q, want empty output", warnings.String())
+	}
+}
+
+func TestRunSkipsMalformedLine(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "mixed.log")
+	content := strings.Join([]string{
+		validLogLine,
+		"this line is intentionally malformed",
+		`192.0.2.2 - - [02/Mar/2025:12:02:00 +0300] "GET /after-error HTTP/1.1" 500 100 "-" "curl/8.0"`,
+	}, "\n")
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatalf("os.WriteFile() error = %v", err)
+	}
+	var warnings bytes.Buffer
+
+	result, err := Run(t.Context(), config.Config{Path: path}, &http.Client{}, &warnings)
+	if err != nil {
+		t.Fatalf("Run() error = %v", err)
+	}
+
+	if result.Statistics.TotalRequests != 2 {
+		t.Errorf("Run() TotalRequests = %d, want 2", result.Statistics.TotalRequests)
+	}
+
+	wantWarning := malformedLineWarning + "\n"
+	if warnings.String() != wantWarning {
+		t.Errorf("Run() warnings = %q, want %q", warnings.String(), wantWarning)
 	}
 }
 

@@ -23,7 +23,7 @@ func run(ctx context.Context, args []string, _, stderr io.Writer, client *http.C
 		return reportError(stderr, err)
 	}
 
-	if _, err := app.Run(ctx, cfg, client); err != nil {
+	if _, err := app.Run(ctx, cfg, client, stderr); err != nil {
 		return reportError(stderr, err)
 	}
 

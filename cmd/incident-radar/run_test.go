@@ -10,10 +10,12 @@ import (
 	"testing"
 )
 
+const validRunLogLine = `203.0.113.42 - - [02/Mar/2025:12:01:00 +0300] "GET /api/orders/42 HTTP/2.0" 404 500 "-" "curl/8.0"`
+
 func TestRunSuccess(t *testing.T) {
 	directory := t.TempDir()
 	inputPath := filepath.Join(directory, "access.log")
-	if err := os.WriteFile(inputPath, []byte("first log line\nsecond log line\n"), 0o600); err != nil {
+	if err := os.WriteFile(inputPath, []byte(validRunLogLine+"\n"), 0o600); err != nil {
 		t.Fatalf("os.WriteFile() error = %v", err)
 	}
 
@@ -31,6 +33,32 @@ func TestRunSuccess(t *testing.T) {
 
 	if stderr.Len() != 0 {
 		t.Errorf("run() stderr = %q, want empty output", stderr.String())
+	}
+}
+
+func TestRunMalformedLineWarning(t *testing.T) {
+	directory := t.TempDir()
+	inputPath := filepath.Join(directory, "mixed.log")
+	content := "this line is intentionally malformed\n" + validRunLogLine + "\n"
+	if err := os.WriteFile(inputPath, []byte(content), 0o600); err != nil {
+		t.Fatalf("os.WriteFile() error = %v", err)
+	}
+
+	args := []string{
+		"--path", inputPath,
+		"--format", "json",
+		"--output", filepath.Join(directory, "report.json"),
+	}
+	var stderr bytes.Buffer
+
+	code := run(t.Context(), args, io.Discard, &stderr, &http.Client{})
+	if code != exitSuccess {
+		t.Errorf("run() code = %d, want %d", code, exitSuccess)
+	}
+
+	wantWarning := "WARN: skipped malformed log line\n"
+	if stderr.String() != wantWarning {
+		t.Errorf("run() stderr = %q, want %q", stderr.String(), wantWarning)
 	}
 }
 

@@ -3,13 +3,13 @@ package source
 import (
 	"fmt"
 	"net/http"
-	"net/url"
 	"path/filepath"
+	"strings"
 )
 
 // Resolve преобразует путь в непустой список источников
 func Resolve(path string, client *http.Client) ([]Source, error) {
-	if hasHTTPScheme(path) {
+	if hasHTTPPrefix(path) {
 		return resolveHTTP(path, client)
 	}
 
@@ -39,18 +39,8 @@ func resolveLocalPath(pattern string) ([]Source, error) {
 	return sources, nil
 }
 
-func hasHTTPScheme(path string) bool {
-	parsedURL, err := url.Parse(path)
-	if err != nil {
-		return false
-	}
-
-	switch parsedURL.Scheme {
-	case "http", "https":
-		return true
-	default:
-		return false
-	}
+func hasHTTPPrefix(value string) bool {
+	return strings.HasPrefix(value, "http://") || strings.HasPrefix(value, "https://")
 }
 
 func resolveHTTP(path string, client *http.Client) ([]Source, error) {

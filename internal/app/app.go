@@ -6,26 +6,32 @@ import (
 	"errors"
 	"fmt"
 	"incidentradar/internal/config"
+	"incidentradar/internal/filter"
 	"incidentradar/internal/source"
+	"incidentradar/internal/stats"
 	"incidentradar/internal/stream"
+	"io"
 	"net/http"
 )
 
 // Result содержит результат обработки источников
 type Result struct {
-	Files []string
+	Files      []string
+	Statistics stats.Result
 }
 
 // Run обрабатывает все источники из конфигурации
-func Run(ctx context.Context, c config.Config, client *http.Client) (Result, error) {
+func Run(ctx context.Context, c config.Config, client *http.Client, warnings io.Writer) (Result, error) {
 	sources, err := source.Resolve(c.Path, client)
 	if err != nil {
 		return Result{}, fmt.Errorf("resolve source %q: %w", c.Path, err)
 	}
-	handle := func(_ string) error {
-		return nil
-	}
-	if err := processSources(ctx, sources, handle); err != nil {
+
+	dateRange := filter.NewDateRange(c.From, c.To)
+	aggregator := stats.NewAggregator()
+	processor := newLineProcessor(dateRange, aggregator, warnings)
+
+	if err := processSources(ctx, sources, processor.Handle); err != nil {
 		return Result{}, err
 	}
 
@@ -35,7 +41,8 @@ func Run(ctx context.Context, c config.Config, client *http.Client) (Result, err
 	}
 
 	return Result{
-		Files: files,
+		Files:      files,
+		Statistics: aggregator.Result(),
 	}, nil
 }
 

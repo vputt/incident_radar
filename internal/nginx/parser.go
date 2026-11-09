@@ -20,7 +20,7 @@ const (
 	matchResponseSize
 )
 
-var logLinePattern = regexp.MustCompile(`^(\S+) - \S+ \[([^\]]+)\] "([^"]+)" (\S+) (\S+) "[^"]*" "[^"]*"$`)
+var logLinePattern = regexp.MustCompile(`^(\S+) - \S+ \[([^\]]+)\] "([^"]+)" ([0-9]{3}) (\S+) "[^"]*" "[^"]*"$`)
 
 type request struct {
 	method   string

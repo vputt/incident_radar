@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -108,5 +109,18 @@ func TestResolveHTTP(t *testing.T) {
 
 	if sources[0].Name() != rawURL {
 		t.Errorf("Source.Name() = %q, want %q", sources[0].Name(), rawURL)
+	}
+}
+
+func TestResolveMalformedHTTPURL(t *testing.T) {
+	const rawURL = "http://example.com/%"
+
+	_, err := Resolve(rawURL, &http.Client{})
+	if !errors.Is(err, ErrInvalidSource) {
+		t.Fatalf("Resolve() error = %v, want ErrInvalidSource", err)
+	}
+
+	if !strings.Contains(err.Error(), "invalid URL") {
+		t.Errorf("Resolve() error = %q, want invalid URL message", err)
 	}
 }

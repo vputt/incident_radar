@@ -88,6 +88,14 @@ func TestParseMalformedLine(t *testing.T) {
 			line: `192.0.2.1 - - [17/May/2015:08:05:32 +0000] "GET / HTTP/1.1" abc 10 "-" "curl/8.0"`,
 		},
 		{
+			name: "status with sign",
+			line: `192.0.2.1 - - [17/May/2015:08:05:32 +0000] "GET / HTTP/1.1" +200 10 "-" "curl/8.0"`,
+		},
+		{
+			name: "four-digit status",
+			line: `192.0.2.1 - - [17/May/2015:08:05:32 +0000] "GET / HTTP/1.1" 0200 10 "-" "curl/8.0"`,
+		},
+		{
 			name: "status outside valid range",
 			line: `192.0.2.1 - - [17/May/2015:08:05:32 +0000] "GET / HTTP/1.1" 999 10 "-" "curl/8.0"`,
 		},
