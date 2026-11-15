@@ -96,19 +96,29 @@ func TestResolveLocalErrors(t *testing.T) {
 }
 
 func TestResolveHTTP(t *testing.T) {
-	const rawURL = "https://example.com/access.txt"
-
-	sources, err := Resolve(rawURL, &http.Client{})
-	if err != nil {
-		t.Fatalf("Resolve() error = %v", err)
+	tests := []struct {
+		name   string
+		rawURL string
+	}{
+		{name: "lowercase scheme", rawURL: "https://example.com/access.txt"},
+		{name: "uppercase scheme", rawURL: "HTTP://example.com/access.txt"},
 	}
 
-	if len(sources) != 1 {
-		t.Fatalf("Resolve() returned %d sources, want 1", len(sources))
-	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			sources, err := Resolve(tt.rawURL, &http.Client{})
+			if err != nil {
+				t.Fatalf("Resolve() error = %v", err)
+			}
 
-	if sources[0].Name() != rawURL {
-		t.Errorf("Source.Name() = %q, want %q", sources[0].Name(), rawURL)
+			if len(sources) != 1 {
+				t.Fatalf("Resolve() returned %d sources, want 1", len(sources))
+			}
+
+			if sources[0].Name() != tt.rawURL {
+				t.Errorf("Source.Name() = %q, want %q", sources[0].Name(), tt.rawURL)
+			}
+		})
 	}
 }
 

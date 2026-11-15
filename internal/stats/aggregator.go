@@ -1,14 +1,17 @@
 // Package stats накапливает и формирует статистику по записям лога
 package stats
 
-import "incidentradar/internal/nginx"
+import (
+	"incidentradar/internal/nginx"
+	"math/big"
+)
 
 // Aggregator накапливает данные без сохранения всех записей лога
 type Aggregator struct {
 	totalRequests   uint64
 	responseCodes   map[int]uint64
 	resourceCounts  map[string]uint64
-	responseSizeSum uint64
+	responseSizeSum big.Int
 	maxResponseSize uint64
 	percentiles     percentileCalculator
 }
@@ -27,7 +30,9 @@ func (a *Aggregator) Add(record nginx.LogRecord) {
 	a.totalRequests++
 	a.responseCodes[record.Status]++
 	a.resourceCounts[record.Resource]++
-	a.responseSizeSum += record.ResponseSize
+	var responseSize big.Int
+	responseSize.SetUint64(record.ResponseSize)
+	a.responseSizeSum.Add(&a.responseSizeSum, &responseSize)
 	a.maxResponseSize = max(a.maxResponseSize, record.ResponseSize)
 	a.percentiles.Add(record.ResponseSize)
 }

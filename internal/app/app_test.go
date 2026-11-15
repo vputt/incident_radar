@@ -14,6 +14,7 @@ import (
 	"strings"
 	"testing"
 	"testing/iotest"
+	"time"
 )
 
 func TestRun(t *testing.T) {
@@ -31,6 +32,43 @@ func TestRun(t *testing.T) {
 	wantFiles := []string{path}
 	if !slices.Equal(result.Files, wantFiles) {
 		t.Errorf("Run() Files = %q, want %q", result.Files, wantFiles)
+	}
+
+	if result.Statistics.TotalRequests != 1 {
+		t.Errorf("Run() TotalRequests = %d, want 1", result.Statistics.TotalRequests)
+	}
+
+	if result.Statistics.ResponseSize.Max != 500 {
+		t.Errorf("Run() ResponseSize.Max = %d, want 500", result.Statistics.ResponseSize.Max)
+	}
+
+	if warnings.Len() != 0 {
+		t.Errorf("Run() warnings = %q, want empty output", warnings.String())
+	}
+}
+
+func TestRunFiltersRecordsByConfiguredDates(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "access.log")
+	content := strings.Join([]string{
+		`192.0.2.1 - - [28/Feb/2025:23:59:59 +0000] "GET /before HTTP/1.1" 200 100 "-" "curl/8.0"`,
+		`192.0.2.2 - - [02/Mar/2025:12:00:00 +0000] "GET /inside HTTP/1.1" 404 500 "-" "curl/8.0"`,
+		`192.0.2.3 - - [04/Mar/2025:00:00:00 +0000] "GET /after HTTP/1.1" 500 900 "-" "curl/8.0"`,
+	}, "\n")
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatalf("os.WriteFile() error = %v", err)
+	}
+
+	from := time.Date(2025, time.March, 1, 0, 0, 0, 0, time.UTC)
+	to := time.Date(2025, time.March, 3, 0, 0, 0, 0, time.UTC)
+	var warnings bytes.Buffer
+
+	result, err := Run(t.Context(), config.Config{
+		Path: path,
+		From: &from,
+		To:   &to,
+	}, &http.Client{}, &warnings)
+	if err != nil {
+		t.Fatalf("Run() error = %v", err)
 	}
 
 	if result.Statistics.TotalRequests != 1 {

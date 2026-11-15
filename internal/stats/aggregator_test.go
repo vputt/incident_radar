@@ -3,6 +3,7 @@ package stats
 import (
 	"incidentradar/internal/nginx"
 	"maps"
+	"math/big"
 	"slices"
 	"testing"
 )
@@ -33,8 +34,8 @@ func TestAggregatorAdd(t *testing.T) {
 		t.Errorf("Aggregator resourceCounts = %v, want %v", aggregator.resourceCounts, wantResources)
 	}
 
-	if aggregator.responseSizeSum != 700 {
-		t.Errorf("Aggregator responseSizeSum = %d, want 700", aggregator.responseSizeSum)
+	if aggregator.responseSizeSum.String() != "700" {
+		t.Errorf("Aggregator responseSizeSum = %s, want 700", aggregator.responseSizeSum.String())
 	}
 
 	if aggregator.maxResponseSize != 500 {
@@ -109,6 +110,34 @@ func TestAggregatorResultEmpty(t *testing.T) {
 
 	if got.ResponseCodes == nil || len(got.ResponseCodes) != 0 {
 		t.Errorf("Result.ResponseCodes = %v, want empty non-nil slice", got.ResponseCodes)
+	}
+}
+
+func TestAggregatorResultRoundsAverageHalfUp(t *testing.T) {
+	aggregator := NewAggregator()
+	for range 199 {
+		aggregator.Add(nginx.LogRecord{ResponseSize: 1})
+	}
+	aggregator.Add(nginx.LogRecord{ResponseSize: 4})
+
+	if got := aggregator.Result().ResponseSize.Average; got != 1.02 {
+		t.Errorf("Result.ResponseSize.Average = %v, want 1.02", got)
+	}
+}
+
+func TestAggregatorResponseSizeSumDoesNotOverflow(t *testing.T) {
+	aggregator := NewAggregator()
+	aggregator.Add(nginx.LogRecord{ResponseSize: ^uint64(0)})
+	aggregator.Add(nginx.LogRecord{ResponseSize: 1})
+
+	wantSum := new(big.Int).Lsh(big.NewInt(1), 64)
+	if aggregator.responseSizeSum.Cmp(wantSum) != 0 {
+		t.Errorf("Aggregator responseSizeSum = %s, want %s", aggregator.responseSizeSum.String(), wantSum.String())
+	}
+
+	wantAverage := float64(uint64(1) << 63)
+	if got := aggregator.Result().ResponseSize.Average; got != wantAverage {
+		t.Errorf("Result.ResponseSize.Average = %v, want %v", got, wantAverage)
 	}
 }
 

@@ -40,6 +40,7 @@ func resolveLocalPath(pattern string) ([]Source, error) {
 }
 
 func hasHTTPPrefix(value string) bool {
+	value = strings.ToLower(value)
 	return strings.HasPrefix(value, "http://") || strings.HasPrefix(value, "https://")
 }
 

@@ -3,6 +3,7 @@ package stats
 import (
 	"cmp"
 	"math"
+	"math/big"
 	"slices"
 )
 
@@ -40,7 +41,7 @@ func (a *Aggregator) Result() Result {
 	return Result{
 		TotalRequests: a.totalRequests,
 		ResponseSize: ResponseSizeStats{
-			Average: averageResponseSize(a.responseSizeSum, a.totalRequests),
+			Average: averageResponseSize(&a.responseSizeSum, a.totalRequests),
 			Max:     a.maxResponseSize,
 			P95:     roundToTwoDecimals(a.percentiles.P95()),
 		},
@@ -49,12 +50,25 @@ func (a *Aggregator) Result() Result {
 	}
 }
 
-func averageResponseSize(sum, count uint64) float64 {
+func averageResponseSize(sum *big.Int, count uint64) float64 {
 	if count == 0 {
 		return 0
 	}
 
-	return roundToTwoDecimals(float64(sum) / float64(count))
+	scaledSum := new(big.Int).Mul(sum, big.NewInt(100))
+	divisor := new(big.Int).SetUint64(count)
+	hundredths := new(big.Int)
+	remainder := new(big.Int)
+	hundredths.QuoRem(scaledSum, divisor, remainder)
+
+	// остаток*2 >= делитель -> округление в большую сторону
+	if remainder.Lsh(remainder, 1).Cmp(divisor) >= 0 {
+		hundredths.Add(hundredths, big.NewInt(1))
+	}
+
+	average, _ := new(big.Rat).SetFrac(hundredths, big.NewInt(100)).Float64()
+
+	return average
 }
 
 func roundToTwoDecimals(value float64) float64 {
