@@ -36,10 +36,7 @@ func (p *lineProcessor) Handle(line string) error {
 
 	record, err := nginx.Parse(line)
 	if errors.Is(err, nginx.ErrMalformedLine) {
-		if _, writeErr := fmt.Fprintln(p.warnings, malformedLineWarning); writeErr != nil {
-			return fmt.Errorf("write malformed line warning: %w", writeErr)
-		}
-		return nil
+		return p.HandleMalformed()
 	}
 	if err != nil {
 		return fmt.Errorf("parse log line: %w", err)
@@ -50,6 +47,15 @@ func (p *lineProcessor) Handle(line string) error {
 	}
 
 	p.aggregator.Add(record)
+
+	return nil
+}
+
+// HandleMalformed записывает предупреждение о пропущенной строке
+func (p *lineProcessor) HandleMalformed() error {
+	if _, err := fmt.Fprintln(p.warnings, malformedLineWarning); err != nil {
+		return fmt.Errorf("write malformed line warning: %w", err)
+	}
 
 	return nil
 }

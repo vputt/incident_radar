@@ -31,7 +31,7 @@ func Run(ctx context.Context, c config.Config, client *http.Client, warnings io.
 	aggregator := stats.NewAggregator()
 	processor := newLineProcessor(dateRange, aggregator, warnings)
 
-	if err := processSources(ctx, sources, processor.Handle); err != nil {
+	if err := processSources(ctx, sources, processor.Handle, processor.HandleMalformed); err != nil {
 		return Result{}, err
 	}
 
@@ -46,21 +46,21 @@ func Run(ctx context.Context, c config.Config, client *http.Client, warnings io.
 	}, nil
 }
 
-func processSources(ctx context.Context, s []source.Source, handle stream.LineHandler) error {
+func processSources(ctx context.Context, s []source.Source, handle stream.LineHandler, handleMalformed stream.MalformedLineHandler) error {
 	for _, src := range s {
-		if err := processSource(ctx, src, handle); err != nil {
+		if err := processSource(ctx, src, handle, handleMalformed); err != nil {
 			return fmt.Errorf("process source %q: %w", src.Name(), err)
 		}
 	}
 	return nil
 }
 
-func processSource(ctx context.Context, s source.Source, handle stream.LineHandler) error {
+func processSource(ctx context.Context, s source.Source, handle stream.LineHandler, handleMalformed stream.MalformedLineHandler) error {
 	reader, err := s.Open(ctx)
 	if err != nil {
 		return fmt.Errorf("open source: %w", err)
 	}
-	processErr := stream.ForEachLine(reader, handle)
+	processErr := stream.ForEachLine(reader, handle, handleMalformed)
 	closeErr := reader.Close()
 	if closeErr != nil {
 		closeErr = fmt.Errorf("close source: %w", closeErr)

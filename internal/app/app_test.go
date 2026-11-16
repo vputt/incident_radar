@@ -111,6 +111,29 @@ func TestRunSkipsMalformedLine(t *testing.T) {
 	}
 }
 
+func TestRunSkipsOversizedLine(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "mixed.log")
+	content := strings.Repeat("x", 1024*1024+1) + "\n" + validLogLine + "\n"
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatalf("os.WriteFile() error = %v", err)
+	}
+	var warnings bytes.Buffer
+
+	result, err := Run(t.Context(), config.Config{Path: path}, &http.Client{}, &warnings)
+	if err != nil {
+		t.Fatalf("Run() error = %v", err)
+	}
+
+	if result.Statistics.TotalRequests != 1 {
+		t.Errorf("Run() TotalRequests = %d, want 1", result.Statistics.TotalRequests)
+	}
+
+	wantWarning := malformedLineWarning + "\n"
+	if warnings.String() != wantWarning {
+		t.Errorf("Run() warnings = %q, want %q", warnings.String(), wantWarning)
+	}
+}
+
 func TestProcessSources(t *testing.T) {
 	firstReader := newTrackingReadCloser("first log line\nsecond log line\n")
 	secondReader := newTrackingReadCloser("third log line\n")
@@ -123,7 +146,7 @@ func TestProcessSources(t *testing.T) {
 		gotLines = append(gotLines, line)
 
 		return nil
-	})
+	}, func() error { return nil })
 	if err != nil {
 		t.Fatalf("processSources() error = %v", err)
 	}
@@ -162,6 +185,7 @@ func TestProcessSourcesOpenError(t *testing.T) {
 		t.Context(),
 		[]source.Source{failingSource, nextSource},
 		func(_ string) error { return nil },
+		func() error { return nil },
 	)
 	if !errors.Is(err, openErr) {
 		t.Errorf("processSources() error = %v, want open error", err)
@@ -181,6 +205,7 @@ func TestProcessSourcesReadError(t *testing.T) {
 		t.Context(),
 		[]source.Source{src},
 		func(_ string) error { return nil },
+		func() error { return nil },
 	)
 	if !errors.Is(err, readErr) {
 		t.Errorf("processSources() error = %v, want read error", err)
@@ -201,6 +226,7 @@ func TestProcessSourcesCloseError(t *testing.T) {
 		t.Context(),
 		[]source.Source{src},
 		func(_ string) error { return nil },
+		func() error { return nil },
 	)
 	if !errors.Is(err, closeErr) {
 		t.Errorf("processSources() error = %v, want close error", err)

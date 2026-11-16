@@ -22,7 +22,7 @@ func TestForEachLine(t *testing.T) {
 		got = append(got, line)
 
 		return nil
-	})
+	}, ignoreMalformedLine)
 	if err != nil {
 		t.Fatalf("ForEachLine() error = %v", err)
 	}
@@ -40,6 +40,29 @@ func TestForEachLineLongLine(t *testing.T) {
 		got = line
 
 		return nil
+	}, ignoreMalformedLine)
+	if err != nil {
+		t.Fatalf("ForEachLine() error = %v", err)
+	}
+
+	if got != want {
+		t.Errorf("ForEachLine() line length = %d, want %d", len(got), len(want))
+	}
+}
+
+func TestForEachLineMaximumSize(t *testing.T) {
+	want := strings.Repeat("x", maxLineSize)
+	var got string
+	malformedCalled := false
+
+	err := ForEachLine(strings.NewReader(want), func(line string) error {
+		got = line
+
+		return nil
+	}, func() error {
+		malformedCalled = true
+
+		return nil
 	})
 	if err != nil {
 		t.Fatalf("ForEachLine() error = %v", err)
@@ -47,6 +70,10 @@ func TestForEachLineLongLine(t *testing.T) {
 
 	if got != want {
 		t.Errorf("ForEachLine() line length = %d, want %d", len(got), len(want))
+	}
+
+	if malformedCalled {
+		t.Error("ForEachLine() treated maximum size line as malformed")
 	}
 }
 
@@ -62,7 +89,7 @@ func TestForEachLineReaderError(t *testing.T) {
 		got = append(got, line)
 
 		return nil
-	})
+	}, ignoreMalformedLine)
 	if !errors.Is(err, readErr) {
 		t.Errorf("ForEachLine() error = %v, want read error", err)
 	}
@@ -85,7 +112,7 @@ func TestForEachLineHandlerError(t *testing.T) {
 		}
 
 		return nil
-	})
+	}, ignoreMalformedLine)
 	if !errors.Is(err, handlerErr) {
 		t.Errorf("ForEachLine() error = %v, want handler error", err)
 	}
@@ -94,6 +121,60 @@ func TestForEachLineHandlerError(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Errorf("ForEachLine() lines = %q, want %q", got, want)
 	}
+}
+
+func TestForEachLineSkipsOversizedLine(t *testing.T) {
+	oversizedLine := strings.Repeat("x", maxLineSize+1)
+	reader := strings.NewReader("first log line\n" + oversizedLine + "\nthird log line\n")
+	var got []string
+	malformedCount := 0
+
+	err := ForEachLine(reader, func(line string) error {
+		got = append(got, line)
+
+		return nil
+	}, func() error {
+		malformedCount++
+
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("ForEachLine() error = %v", err)
+	}
+
+	want := []string{"first log line", "third log line"}
+	if !slices.Equal(got, want) {
+		t.Errorf("ForEachLine() lines = %q, want %q", got, want)
+	}
+
+	if malformedCount != 1 {
+		t.Errorf("ForEachLine() malformed count = %d, want 1", malformedCount)
+	}
+}
+
+func TestForEachLineMalformedHandlerError(t *testing.T) {
+	handlerErr := errors.New("malformed handler failed")
+	reader := strings.NewReader(strings.Repeat("x", maxLineSize+1) + "\nnext log line\n")
+	lineHandled := false
+
+	err := ForEachLine(reader, func(_ string) error {
+		lineHandled = true
+
+		return nil
+	}, func() error {
+		return handlerErr
+	})
+	if !errors.Is(err, handlerErr) {
+		t.Errorf("ForEachLine() error = %v, want malformed handler error", err)
+	}
+
+	if lineHandled {
+		t.Error("ForEachLine() continued after malformed handler error")
+	}
+}
+
+func ignoreMalformedLine() error {
+	return nil
 }
 
 type readerWithError struct {
