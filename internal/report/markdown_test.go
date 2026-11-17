@@ -1,0 +1,142 @@
+package report
+
+import "testing"
+
+func TestMarkdownRendererRender(t *testing.T) {
+	data := Data{
+		Files:              []string{"file1.log", "file2.log"},
+		TotalRequestsCount: 100,
+		ResponseSizeInBytes: ResponseSize{
+			Average: 200.5,
+			Max:     500,
+			P95:     400,
+		},
+		Resources: []Resource{
+			{Resource: "/api/v1/resource1", Count: 50},
+			{Resource: "/api/v1/resource2", Count: 30},
+		},
+		ResponseCodes: []ResponseCode{
+			{Code: 200, Count: 80},
+			{Code: 404, Count: 20},
+		},
+	}
+
+	renderer := markdownRenderer{}
+	got, err := renderer.Render(data)
+	if err != nil {
+		t.Fatalf("Render() error = %v", err)
+	}
+
+	const want = `# Incident Radar
+
+Total requests: **100**
+
+## Files
+
+| File |
+|---|
+| file1.log |
+| file2.log |
+
+## Response sizes
+
+| Average | Max | P95 |
+|---:|---:|---:|
+| 200.50 | 500 | 400 |
+
+## Resources
+
+| Resource | Count |
+|---|---:|
+| /api/v1/resource1 | 50 |
+| /api/v1/resource2 | 30 |
+
+## Response codes
+
+| Code | Count |
+|---:|---:|
+| 200 | 80 |
+| 404 | 20 |
+`
+
+	if string(got) != want {
+		t.Errorf("Render() = %q, want %q", got, want)
+	}
+}
+
+func TestMarkdownRendererRenderEmptyData(t *testing.T) {
+	renderer := markdownRenderer{}
+
+	got, err := renderer.Render(Data{})
+	if err != nil {
+		t.Fatalf("Render() error = %v", err)
+	}
+
+	const want = `# Incident Radar
+
+Total requests: **0**
+
+## Files
+
+| File |
+|---|
+
+## Response sizes
+
+| Average | Max | P95 |
+|---:|---:|---:|
+| 0.00 | 0 | 0 |
+
+## Resources
+
+| Resource | Count |
+|---|---:|
+
+## Response codes
+
+| Code | Count |
+|---:|---:|
+`
+
+	if string(got) != want {
+		t.Errorf("Render() = %q, want %q", got, want)
+	}
+}
+
+func TestEscapeMarkdownCell(t *testing.T) {
+	tests := []struct {
+		name  string
+		value string
+		want  string
+	}{
+		{
+			name:  "table delimiter and backslash",
+			value: `C:\logs\access|prod.log`,
+			want:  `C:\\logs\\access\|prod.log`,
+		},
+		{
+			name:  "line endings",
+			value: "first\r\nsecond\rthird\nfourth",
+			want:  "first<br>second<br>third<br>fourth",
+		},
+		{
+			name:  "HTML",
+			value: `<script>&`,
+			want:  `&lt;script&gt;&amp;`,
+		},
+		{
+			name:  "Markdown",
+			value: "*_`[]~",
+			want:  "\\*\\_\\`\\[\\]\\~",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := escapeMarkdownCell(tt.value)
+			if got != tt.want {
+				t.Errorf("escapeMarkdownCell() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
