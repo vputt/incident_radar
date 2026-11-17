@@ -1,0 +1,100 @@
+package report
+
+import (
+	"encoding/json"
+	"incidentradar/internal/stats"
+	"reflect"
+	"testing"
+)
+
+func TestJSONRendererRender(t *testing.T) {
+	data := Data{
+		Files:              []string{"file1.log", "file2.log"},
+		TotalRequestsCount: 100,
+		ResponseSizeInBytes: ResponseSize{
+			Average: 200.5,
+			Max:     500,
+			P95:     400,
+		},
+		Resources: []Resource{
+			{Resource: "/api/v1/resource1", Count: 50},
+			{Resource: "/api/v1/resource2", Count: 30},
+		},
+		ResponseCodes: []ResponseCode{
+			{Code: 200, Count: 80},
+			{Code: 404, Count: 20},
+		},
+	}
+
+	renderer := jsonRenderer{}
+	got, err := renderer.Render(data)
+	if err != nil {
+		t.Fatalf("Render() error = %v", err)
+	}
+
+	const want = `{
+		"files": ["file1.log", "file2.log"],
+		"totalRequestsCount": 100,
+		"responseSizeInBytes": {
+			"average": 200.5,
+			"max": 500,
+			"p95": 400
+		},
+		"resources": [
+			{"resource": "/api/v1/resource1", "count": 50},
+			{"resource": "/api/v1/resource2", "count": 30}
+		],
+		"responseCodes": [
+			{"code": 200, "count": 80},
+			{"code": 404, "count": 20}
+		]
+	}`
+
+	assertJSONEqual(t, got, []byte(want))
+
+	if len(got) == 0 || got[len(got)-1] != '\n' {
+		t.Error("Render() result does not end with newline")
+	}
+}
+
+func TestJSONRendererRenderEmptyData(t *testing.T) {
+	data := NewData(nil, stats.Result{})
+	renderer := jsonRenderer{}
+
+	got, err := renderer.Render(data)
+	if err != nil {
+		t.Fatalf("Render() error = %v", err)
+	}
+
+	const want = `{
+		"files": [],
+		"totalRequestsCount": 0,
+		"responseSizeInBytes": {
+			"average": 0,
+			"max": 0,
+			"p95": 0
+		},
+		"resources": [],
+		"responseCodes": []
+	}`
+
+	assertJSONEqual(t, got, []byte(want))
+}
+
+func assertJSONEqual(t *testing.T, got, want []byte) {
+	t.Helper()
+
+	var gotValue any
+	if err := json.Unmarshal(got, &gotValue); err != nil {
+		t.Fatalf("json.Unmarshal() rendered report error = %v", err)
+	}
+
+	var wantValue any
+	if err := json.Unmarshal(want, &wantValue); err != nil {
+		t.Fatalf("json.Unmarshal() expected report error = %v", err)
+	}
+
+	if !reflect.DeepEqual(gotValue, wantValue) {
+		t.Errorf("Render() JSON = %s, want %s", got, want)
+	}
+}
