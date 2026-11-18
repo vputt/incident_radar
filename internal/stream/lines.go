@@ -65,7 +65,7 @@ func ForEachLine(reader io.Reader, handle LineHandler, handleMalformed Malformed
 		case errors.Is(readErr, io.EOF):
 			return nil
 		default:
-			return fmt.Errorf("read log lines: %w", readErr)
+			return fmt.Errorf("%w: read log lines: %w", ErrRead, readErr)
 		}
 	}
 }

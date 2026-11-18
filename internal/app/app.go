@@ -61,6 +61,10 @@ func processSource(ctx context.Context, s source.Source, handle stream.LineHandl
 		return fmt.Errorf("open source: %w", err)
 	}
 	processErr := stream.ForEachLine(reader, handle, handleMalformed)
+	if errors.Is(processErr, stream.ErrRead) {
+		processErr = fmt.Errorf("%w: read source: %w", source.ErrInvalidSource, processErr)
+	}
+
 	closeErr := reader.Close()
 	if closeErr != nil {
 		closeErr = fmt.Errorf("close source: %w", closeErr)

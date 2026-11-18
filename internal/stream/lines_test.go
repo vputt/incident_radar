@@ -90,8 +90,12 @@ func TestForEachLineReaderError(t *testing.T) {
 
 		return nil
 	}, ignoreMalformedLine)
+	if !errors.Is(err, ErrRead) {
+		t.Errorf("ForEachLine() error = %v, want %v", err, ErrRead)
+	}
+
 	if !errors.Is(err, readErr) {
-		t.Errorf("ForEachLine() error = %v, want read error", err)
+		t.Errorf("ForEachLine() error = %v, want original error %v", err, readErr)
 	}
 
 	want := []string{"first log line"}
@@ -115,6 +119,10 @@ func TestForEachLineHandlerError(t *testing.T) {
 	}, ignoreMalformedLine)
 	if !errors.Is(err, handlerErr) {
 		t.Errorf("ForEachLine() error = %v, want handler error", err)
+	}
+
+	if errors.Is(err, ErrRead) {
+		t.Errorf("ForEachLine() error = %v, must not contain %v", err, ErrRead)
 	}
 
 	want := []string{"first log line", "second log line"}
@@ -166,6 +174,10 @@ func TestForEachLineMalformedHandlerError(t *testing.T) {
 	})
 	if !errors.Is(err, handlerErr) {
 		t.Errorf("ForEachLine() error = %v, want malformed handler error", err)
+	}
+
+	if errors.Is(err, ErrRead) {
+		t.Errorf("ForEachLine() error = %v, must not contain %v", err, ErrRead)
 	}
 
 	if lineHandled {

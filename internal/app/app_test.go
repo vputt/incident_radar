@@ -4,8 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"incidentradar/internal/config"
-	"incidentradar/internal/source"
 	"io"
 	"net/http"
 	"os"
@@ -15,6 +13,10 @@ import (
 	"testing"
 	"testing/iotest"
 	"time"
+
+	"incidentradar/internal/config"
+	"incidentradar/internal/source"
+	"incidentradar/internal/stream"
 )
 
 func TestRun(t *testing.T) {
@@ -207,12 +209,48 @@ func TestProcessSourcesReadError(t *testing.T) {
 		func(_ string) error { return nil },
 		func() error { return nil },
 	)
+	if !errors.Is(err, source.ErrInvalidSource) {
+		t.Errorf("processSources() error = %v, want %v", err, source.ErrInvalidSource)
+	}
+
+	if !errors.Is(err, stream.ErrRead) {
+		t.Errorf("processSources() error = %v, want %v", err, stream.ErrRead)
+	}
+
 	if !errors.Is(err, readErr) {
-		t.Errorf("processSources() error = %v, want read error", err)
+		t.Errorf("processSources() error = %v, want original error %v", err, readErr)
 	}
 
 	if !reader.closed {
 		t.Error("processSources() did not close reader after read error")
+	}
+}
+
+func TestProcessSourcesHandlerError(t *testing.T) {
+	handlerErr := errors.New("handler failed")
+	reader := newTrackingReadCloser("log line\n")
+	src := &fakeSource{name: "access.log", reader: reader}
+
+	err := processSources(
+		t.Context(),
+		[]source.Source{src},
+		func(_ string) error { return handlerErr },
+		func() error { return nil },
+	)
+	if !errors.Is(err, handlerErr) {
+		t.Errorf("processSources() error = %v, want %v", err, handlerErr)
+	}
+
+	if errors.Is(err, stream.ErrRead) {
+		t.Errorf("processSources() error = %v, must not contain %v", err, stream.ErrRead)
+	}
+
+	if errors.Is(err, source.ErrInvalidSource) {
+		t.Errorf("processSources() error = %v, must not contain %v", err, source.ErrInvalidSource)
+	}
+
+	if !reader.closed {
+		t.Error("processSources() did not close reader after handler error")
 	}
 }
 
