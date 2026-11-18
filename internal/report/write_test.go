@@ -52,6 +52,9 @@ func TestWriteFileDoesNotOverwriteExistingFile(t *testing.T) {
 	}
 
 	err := WriteFile(path, []byte("new report"))
+	if !errors.Is(err, ErrInvalidOutput) {
+		t.Errorf("WriteFile() error = %v, want %v", err, ErrInvalidOutput)
+	}
 	if !errors.Is(err, os.ErrExist) {
 		t.Fatalf("WriteFile() error = %v, want %v", err, os.ErrExist)
 	}
@@ -70,6 +73,9 @@ func TestWriteFileOpenError(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "missing", "report.json")
 
 	err := WriteFile(path, []byte("report"))
+	if !errors.Is(err, ErrInvalidOutput) {
+		t.Errorf("WriteFile() error = %v, want %v", err, ErrInvalidOutput)
+	}
 	if !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("WriteFile() error = %v, want %v", err, os.ErrNotExist)
 	}

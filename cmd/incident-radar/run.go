@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"incidentradar/internal/app"
-	"incidentradar/internal/config"
-	"incidentradar/internal/source"
 	"io"
 	"net/http"
+
+	"incidentradar/internal/app"
+	"incidentradar/internal/config"
+	"incidentradar/internal/report"
+	"incidentradar/internal/source"
 )
 
 const (
@@ -23,8 +25,24 @@ func run(ctx context.Context, args []string, _, stderr io.Writer, client *http.C
 		return reportError(stderr, err)
 	}
 
-	if _, err := app.Run(ctx, cfg, client, stderr); err != nil {
-		return reportError(stderr, err)
+	result, err := app.Run(ctx, cfg, client, stderr)
+	if err != nil {
+		return reportError(stderr, fmt.Errorf("analyze sources: %w", err))
+	}
+
+	reportData := report.NewData(result.Files, result.Statistics)
+	renderer, err := report.NewRenderer(cfg.Format)
+	if err != nil {
+		return reportError(stderr, fmt.Errorf("create report renderer: %w", err))
+	}
+
+	body, err := renderer.Render(reportData)
+	if err != nil {
+		return reportError(stderr, fmt.Errorf("render report: %w", err))
+	}
+
+	if err := report.WriteFile(cfg.Output, body); err != nil {
+		return reportError(stderr, fmt.Errorf("save report: %w", err))
 	}
 
 	return exitSuccess
@@ -32,7 +50,7 @@ func run(ctx context.Context, args []string, _, stderr io.Writer, client *http.C
 
 func reportError(stderr io.Writer, err error) int {
 	exitCode := exitInternalError
-	if errors.Is(err, config.ErrInvalidConfig) || errors.Is(err, source.ErrInvalidSource) {
+	if errors.Is(err, config.ErrInvalidConfig) || errors.Is(err, source.ErrInvalidSource) || errors.Is(err, report.ErrInvalidOutput) {
 		exitCode = exitUsageError
 	}
 

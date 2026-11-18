@@ -12,7 +12,7 @@ import (
 func WriteFile(path string, content []byte) error {
 	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if err != nil {
-		return fmt.Errorf("create report file %q: %w", path, err)
+		return fmt.Errorf("%w: create report file %q: %w", ErrInvalidOutput, path, err)
 	}
 
 	if err := writeAndClose(file, content); err != nil {

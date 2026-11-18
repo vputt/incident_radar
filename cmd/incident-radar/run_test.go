@@ -101,3 +101,41 @@ func TestRunInvalidSource(t *testing.T) {
 		t.Errorf("run() stderr = %q, want missing source message", stderr.String())
 	}
 }
+
+func TestRunExistingOutput(t *testing.T) {
+	directory := t.TempDir()
+	inputPath := filepath.Join(directory, "access.log")
+	if err := os.WriteFile(inputPath, []byte(validRunLogLine+"\n"), 0o600); err != nil {
+		t.Fatalf("os.WriteFile() input error = %v", err)
+	}
+
+	outputPath := filepath.Join(directory, "report.json")
+	original := []byte("original report")
+	if err := os.WriteFile(outputPath, original, 0o600); err != nil {
+		t.Fatalf("os.WriteFile() output error = %v", err)
+	}
+
+	args := []string{
+		"--path", inputPath,
+		"--format", "json",
+		"--output", outputPath,
+	}
+	var stderr bytes.Buffer
+
+	code := run(t.Context(), args, io.Discard, &stderr, &http.Client{})
+	if code != exitUsageError {
+		t.Errorf("run() code = %d, want %d", code, exitUsageError)
+	}
+
+	got, err := os.ReadFile(outputPath)
+	if err != nil {
+		t.Fatalf("os.ReadFile() error = %v", err)
+	}
+	if !bytes.Equal(got, original) {
+		t.Errorf("run() output = %q, want unchanged %q", got, original)
+	}
+
+	if !strings.Contains(stderr.String(), "ERROR:") {
+		t.Errorf("run() stderr = %q, want error message", stderr.String())
+	}
+}
