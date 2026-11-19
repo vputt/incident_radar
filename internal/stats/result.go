@@ -2,7 +2,6 @@ package stats
 
 import (
 	"cmp"
-	"math"
 	"math/big"
 	"slices"
 )
@@ -19,9 +18,9 @@ type Result struct {
 
 // ResponseSizeStats содержит агрегированные размеры ответов
 type ResponseSizeStats struct {
-	Average float64
+	Average Decimal
 	Max     uint64
-	P95     float64
+	P95     Decimal
 }
 
 // ResourceStats содержит количество запросов к ресурсу
@@ -43,16 +42,16 @@ func (a *Aggregator) Result() Result {
 		ResponseSize: ResponseSizeStats{
 			Average: averageResponseSize(&a.responseSizeSum, a.totalRequests),
 			Max:     a.maxResponseSize,
-			P95:     roundToTwoDecimals(a.percentiles.P95()),
+			P95:     a.percentiles.P95(),
 		},
 		Resources:     topResources(a.resourceCounts),
 		ResponseCodes: responseCodeStats(a.responseCodes),
 	}
 }
 
-func averageResponseSize(sum *big.Int, count uint64) float64 {
+func averageResponseSize(sum *big.Int, count uint64) Decimal {
 	if count == 0 {
-		return 0
+		return Decimal{}
 	}
 
 	scaledSum := new(big.Int).Mul(sum, big.NewInt(100))
@@ -66,13 +65,12 @@ func averageResponseSize(sum *big.Int, count uint64) float64 {
 		hundredths.Add(hundredths, big.NewInt(1))
 	}
 
-	average, _ := new(big.Rat).SetFrac(hundredths, big.NewInt(100)).Float64()
+	var whole big.Int
+	whole.QuoRem(hundredths, big.NewInt(100), remainder)
 
-	return average
-}
-
-func roundToTwoDecimals(value float64) float64 {
-	return math.Round(value*100) / 100
+	// Среднее размеров uint64 не превышает максимальный исходный размер
+	// #nosec G115 -- остаток от деления на 100 находится в диапазоне 0..99
+	return Decimal{whole: whole.Uint64(), hundredths: uint8(remainder.Uint64())}
 }
 
 func responseCodeStats(counts map[int]uint64) []ResponseCodeStats {

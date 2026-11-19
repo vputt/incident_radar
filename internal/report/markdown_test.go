@@ -7,9 +7,9 @@ func TestMarkdownRendererRender(t *testing.T) {
 		Files:              []string{"file1.log", "file2.log"},
 		TotalRequestsCount: 100,
 		ResponseSizeInBytes: ResponseSize{
-			Average: 200.5,
+			Average: testDecimal(t, 200, 50),
 			Max:     500,
-			P95:     400,
+			P95:     testDecimal(t, 400, 0),
 		},
 		Resources: []Resource{
 			{Resource: "/api/v1/resource1", Count: 50},

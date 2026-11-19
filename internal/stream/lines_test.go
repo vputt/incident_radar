@@ -189,6 +189,44 @@ func ignoreMalformedLine() error {
 	return nil
 }
 
+func TestForEachLineHandlesBeforeReadingNextChunk(t *testing.T) {
+	handled := 0
+	reader := &stepReader{handled: &handled}
+	err := ForEachLine(reader, func(string) error {
+		handled++
+		return nil
+	}, ignoreMalformedLine)
+	if err != nil {
+		t.Fatalf("ForEachLine() error = %v", err)
+	}
+	if handled != 2 {
+		t.Errorf("handled lines = %d, want 2", handled)
+	}
+}
+
+type stepReader struct {
+	handled *int
+	next    int
+}
+
+func (r *stepReader) Read(buffer []byte) (int, error) {
+	if *r.handled < r.next {
+		return 0, errors.New("next chunk requested before handling the previous line")
+	}
+	if r.next == 2 {
+		return 0, io.EOF
+	}
+	line := "first\n"
+	if r.next == 1 {
+		line = "second\n"
+	}
+	if len(buffer) < len(line) {
+		return 0, io.ErrShortBuffer
+	}
+	r.next++
+	return copy(buffer, line), nil
+}
+
 type readerWithError struct {
 	reader io.Reader
 	err    error

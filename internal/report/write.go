@@ -6,7 +6,32 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 )
+
+// ValidateOutput проверяет путь до чтения источников
+func ValidateOutput(path string) error {
+	if path == "" {
+		return fmt.Errorf("%w: output path is empty", ErrInvalidOutput)
+	}
+
+	if _, err := os.Lstat(path); err == nil {
+		return fmt.Errorf("%w: output path %q already exists: %w", ErrInvalidOutput, path, os.ErrExist)
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("%w: check output path %q: %w", ErrInvalidOutput, path, err)
+	}
+
+	parent := filepath.Dir(path)
+	info, err := os.Stat(parent)
+	if err != nil {
+		return fmt.Errorf("%w: check output directory %q: %w", ErrInvalidOutput, parent, err)
+	}
+	if !info.IsDir() {
+		return fmt.Errorf("%w: output parent %q is not a directory", ErrInvalidOutput, parent)
+	}
+
+	return nil
+}
 
 // WriteFile сохраняет готовый отчет в новый файл без перезаписи существующего
 func WriteFile(path string, content []byte) error {

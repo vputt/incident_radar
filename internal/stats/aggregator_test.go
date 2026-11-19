@@ -5,7 +5,9 @@ import (
 	"maps"
 	"math/big"
 	"slices"
+	"strings"
 	"testing"
+	"unsafe"
 )
 
 func TestAggregatorAdd(t *testing.T) {
@@ -42,7 +44,7 @@ func TestAggregatorAdd(t *testing.T) {
 		t.Errorf("Aggregator maxResponseSize = %d, want 500", aggregator.maxResponseSize)
 	}
 
-	if got := aggregator.percentiles.P95(); got != 500 {
+	if got := aggregator.percentiles.P95(); got != (Decimal{whole: 500}) {
 		t.Errorf("Aggregator p95 = %v, want 500", got)
 	}
 }
@@ -66,9 +68,9 @@ func TestAggregatorResult(t *testing.T) {
 	}
 
 	wantResponseSize := ResponseSizeStats{
-		Average: 100.6,
+		Average: Decimal{whole: 100, hundredths: 60},
 		Max:     101,
-		P95:     101,
+		P95:     Decimal{whole: 101},
 	}
 	if got.ResponseSize != wantResponseSize {
 		t.Errorf("Result.ResponseSize = %+v, want %+v", got.ResponseSize, wantResponseSize)
@@ -120,7 +122,7 @@ func TestAggregatorResultRoundsAverageHalfUp(t *testing.T) {
 	}
 	aggregator.Add(nginx.LogRecord{ResponseSize: 4})
 
-	if got := aggregator.Result().ResponseSize.Average; got != 1.02 {
+	if got := aggregator.Result().ResponseSize.Average; got != (Decimal{whole: 1, hundredths: 2}) {
 		t.Errorf("Result.ResponseSize.Average = %v, want 1.02", got)
 	}
 }
@@ -135,9 +137,71 @@ func TestAggregatorResponseSizeSumDoesNotOverflow(t *testing.T) {
 		t.Errorf("Aggregator responseSizeSum = %s, want %s", aggregator.responseSizeSum.String(), wantSum.String())
 	}
 
-	wantAverage := float64(uint64(1) << 63)
+	wantAverage := Decimal{whole: uint64(1) << 63}
 	if got := aggregator.Result().ResponseSize.Average; got != wantAverage {
 		t.Errorf("Result.ResponseSize.Average = %v, want %v", got, wantAverage)
+	}
+}
+
+func TestAggregatorPreservesLargeSizes(t *testing.T) {
+	for _, size := range []uint64{(1 << 53) + 1, ^uint64(0)} {
+		aggregator := NewAggregator()
+		aggregator.Add(nginx.LogRecord{ResponseSize: size})
+		got := aggregator.Result().ResponseSize
+		want := Decimal{whole: size}
+		if got.Average != want || got.P95 != want || got.Max != size {
+			t.Errorf("size %d: ResponseSize = %+v, want all values equal to input", size, got)
+		}
+	}
+}
+
+func TestAggregatorPreservesLargeAverageHundredths(t *testing.T) {
+	aggregator := NewAggregator()
+	const base = uint64(1) << 47
+	for _, size := range []uint64{base, base, base + 1} {
+		aggregator.Add(nginx.LogRecord{ResponseSize: size})
+	}
+
+	want := Decimal{whole: base, hundredths: 33}
+	if got := aggregator.Result().ResponseSize.Average; got != want {
+		t.Errorf("Result.ResponseSize.Average = %s, want %s", got, want)
+	}
+}
+
+func TestAggregatorDoesNotRetainSourceLine(t *testing.T) {
+	aggregator := NewAggregator()
+	for range 2 {
+		line := `192.0.2.1 - - [01/Mar/2025:12:00:00 +0000] "GET /short HTTP/1.1" 200 10 "-" "` + strings.Repeat("x", 8192) + `"`
+		record, err := nginx.Parse(line)
+		if err != nil {
+			t.Fatalf("Parse() error = %v", err)
+		}
+		aggregator.Add(record)
+
+		for resource := range aggregator.resourceCounts {
+			// Проверяем независимость памяти без изменения строк или измерения heap
+			// #nosec G103 -- только сравниваем адреса байтов через unsafe.StringData, память не изменяется
+			if unsafe.StringData(resource) == unsafe.StringData(record.Resource) {
+				t.Error("stored resource still references the source line")
+			}
+		}
+	}
+	if got := aggregator.resourceCounts["/short"]; got != 2 {
+		t.Errorf("resource count = %d, want 2", got)
+	}
+}
+
+func TestAggregatorReusesResponseSizeScratch(t *testing.T) {
+	aggregator := NewAggregator()
+	aggregator.Add(nginx.LogRecord{ResponseSize: ^uint64(0)})
+	firstWord := &aggregator.responseSizeScratch.Bits()[0]
+	aggregator.Add(nginx.LogRecord{ResponseSize: 1})
+
+	if &aggregator.responseSizeScratch.Bits()[0] != firstWord {
+		t.Error("Add() replaced the reusable response size buffer")
+	}
+	if got := aggregator.responseSizeSum.String(); got != "18446744073709551616" {
+		t.Errorf("responseSizeSum = %s, want 18446744073709551616", got)
 	}
 }
 

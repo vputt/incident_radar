@@ -24,6 +24,10 @@ func run(ctx context.Context, args []string, _, stderr io.Writer, client *http.C
 		return reportError(stderr, err)
 	}
 
+	if outputErr := report.ValidateOutput(cfg.Output); outputErr != nil {
+		return reportError(stderr, outputErr)
+	}
+
 	result, err := app.Run(ctx, cfg, client, stderr)
 	if err != nil {
 		return reportError(stderr, fmt.Errorf("analyze sources: %w", err))

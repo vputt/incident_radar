@@ -1,6 +1,7 @@
 package config
 
 import (
+	"flag"
 	"fmt"
 	"time"
 )
@@ -16,6 +17,16 @@ func Parse(args []string) (Config, error) {
 
 	if flagSet.NArg() != 0 {
 		return Config{}, fmt.Errorf("%w: unexpected positional arguments %v", ErrInvalidConfig, flagSet.Args())
+	}
+
+	var emptyDate string
+	flagSet.Visit(func(f *flag.Flag) {
+		if (f.Name == "from" || f.Name == "to") && f.Value.String() == "" {
+			emptyDate = f.Name
+		}
+	})
+	if emptyDate != "" {
+		return Config{}, fmt.Errorf("%w: --%s date must not be empty", ErrInvalidConfig, emptyDate)
 	}
 
 	return values.buildConfig()

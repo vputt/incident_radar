@@ -19,9 +19,9 @@ func (n *nearestRank) Add(value uint64) {
 	n.counts[value]++
 }
 
-func (n *nearestRank) P95() float64 {
+func (n *nearestRank) P95() Decimal {
 	if n.total == 0 {
-		return 0
+		return Decimal{}
 	}
 
 	values := make([]uint64, 0, len(n.counts))
@@ -35,9 +35,9 @@ func (n *nearestRank) P95() float64 {
 	for _, value := range values {
 		cumulative += n.counts[value]
 		if cumulative >= rank {
-			return float64(value)
+			return Decimal{whole: value}
 		}
 	}
 
-	return 0
+	return Decimal{}
 }

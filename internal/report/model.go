@@ -16,9 +16,9 @@ type Data struct {
 
 // ResponseSize содержит статистику размеров ответов
 type ResponseSize struct {
-	Average float64 `json:"average"`
-	Max     uint64  `json:"max"`
-	P95     float64 `json:"p95"`
+	Average stats.Decimal `json:"average"`
+	Max     uint64        `json:"max"`
+	P95     stats.Decimal `json:"p95"`
 }
 
 // Resource содержит статистику обращений к ресурсу

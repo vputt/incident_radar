@@ -1,6 +1,7 @@
 package report
 
 import (
+	"bytes"
 	"encoding/json"
 	"incidentradar/internal/stats"
 	"reflect"
@@ -12,9 +13,9 @@ func TestJSONRendererRender(t *testing.T) {
 		Files:              []string{"file1.log", "file2.log"},
 		TotalRequestsCount: 100,
 		ResponseSizeInBytes: ResponseSize{
-			Average: 200.5,
+			Average: testDecimal(t, 200, 50),
 			Max:     500,
-			P95:     400,
+			P95:     testDecimal(t, 400, 0),
 		},
 		Resources: []Resource{
 			{Resource: "/api/v1/resource1", Count: 50},
@@ -85,12 +86,16 @@ func assertJSONEqual(t *testing.T, got, want []byte) {
 	t.Helper()
 
 	var gotValue any
-	if err := json.Unmarshal(got, &gotValue); err != nil {
+	gotDecoder := json.NewDecoder(bytes.NewReader(got))
+	gotDecoder.UseNumber()
+	if err := gotDecoder.Decode(&gotValue); err != nil {
 		t.Fatalf("json.Unmarshal() rendered report error = %v", err)
 	}
 
 	var wantValue any
-	if err := json.Unmarshal(want, &wantValue); err != nil {
+	wantDecoder := json.NewDecoder(bytes.NewReader(want))
+	wantDecoder.UseNumber()
+	if err := wantDecoder.Decode(&wantValue); err != nil {
 		t.Fatalf("json.Unmarshal() expected report error = %v", err)
 	}
 

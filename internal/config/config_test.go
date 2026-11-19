@@ -2,6 +2,7 @@ package config
 
 import (
 	"errors"
+	"strings"
 	"testing"
 	"time"
 )
@@ -281,6 +282,23 @@ func TestValidate(t *testing.T) {
 				t.Fatalf("Validate() unexpected error = %v", err)
 			}
 		})
+	}
+}
+
+func TestParseRejectsExplicitEmptyDates(t *testing.T) {
+	for _, name := range []string{"from", "to"} {
+		for _, suffix := range [][]string{{"--" + name, ""}, {"--" + name + "="}} {
+			t.Run(strings.Join(suffix, " "), func(t *testing.T) {
+				args := []string{"--path", "access.log", "--output", "report.json"}
+				_, err := Parse(append(args, suffix...))
+				if !errors.Is(err, ErrInvalidConfig) {
+					t.Fatalf("Parse() error = %v, want %v", err, ErrInvalidConfig)
+				}
+				if !strings.Contains(err.Error(), "--"+name) {
+					t.Errorf("Parse() error = %v, want flag name %q", err, name)
+				}
+			})
+		}
 	}
 }
 

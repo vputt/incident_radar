@@ -10,9 +10,9 @@ func TestNewData(t *testing.T) {
 	statistics := stats.Result{
 		TotalRequests: 100,
 		ResponseSize: stats.ResponseSizeStats{
-			Average: 200.5,
+			Average: testDecimal(t, 200, 50),
 			Max:     500,
-			P95:     400.0,
+			P95:     testDecimal(t, 400, 0),
 		},
 		Resources: []stats.ResourceStats{
 			{Resource: "/api/v1/resource1", Count: 50},
@@ -30,9 +30,9 @@ func TestNewData(t *testing.T) {
 		Files:              []string{"file1.log", "file2.log"},
 		TotalRequestsCount: 100,
 		ResponseSizeInBytes: ResponseSize{
-			Average: 200.5,
+			Average: testDecimal(t, 200, 50),
 			Max:     500,
-			P95:     400.0,
+			P95:     testDecimal(t, 400, 0),
 		},
 		Resources: []Resource{
 			{Resource: "/api/v1/resource1", Count: 50},
@@ -85,9 +85,9 @@ func TestNewDataEmptyStatistics(t *testing.T) {
 		Files:              []string{},
 		TotalRequestsCount: 0,
 		ResponseSizeInBytes: ResponseSize{
-			Average: 0,
+			Average: stats.Decimal{},
 			Max:     0,
-			P95:     0,
+			P95:     stats.Decimal{},
 		},
 		Resources:     []Resource{},
 		ResponseCodes: []ResponseCode{},
@@ -96,4 +96,14 @@ func TestNewDataEmptyStatistics(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("NewData() with empty statistics = %+v, want %+v", got, want)
 	}
+}
+
+func testDecimal(t *testing.T, whole uint64, hundredths uint8) stats.Decimal {
+	t.Helper()
+
+	value, err := stats.NewDecimal(whole, hundredths)
+	if err != nil {
+		t.Fatalf("NewDecimal() error = %v", err)
+	}
+	return value
 }

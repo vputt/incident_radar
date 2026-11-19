@@ -45,9 +45,9 @@ func writeResponseSizes(builder *strings.Builder, sizes ResponseSize) {
 	builder.WriteString("| Average | Max | P95 |\n")
 	builder.WriteString("|---:|---:|---:|\n")
 
-	average := strconv.FormatFloat(sizes.Average, 'f', 2, 64)
+	average := sizes.Average.FixedString()
 	maxSize := strconv.FormatUint(sizes.Max, 10)
-	p95 := strconv.FormatFloat(sizes.P95, 'f', -1, 64)
+	p95 := sizes.P95.String()
 	writeMarkdownRow(builder, average, maxSize, p95)
 	builder.WriteByte('\n')
 }

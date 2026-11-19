@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -74,8 +75,12 @@ func testBinaryCreatesJSONReport(t *testing.T, binaryPath string) {
 		t.Errorf("report TotalRequestsCount = %d, want 1", got.TotalRequestsCount)
 	}
 
-	if got.ResponseSizeInBytes.Average != 500 || got.ResponseSizeInBytes.Max != 500 || got.ResponseSizeInBytes.P95 != 500 {
+	if got.ResponseSizeInBytes.Average != "500" || got.ResponseSizeInBytes.Max != 500 || got.ResponseSizeInBytes.P95 != "500" {
 		t.Errorf("report ResponseSizeInBytes = %+v, want all values equal to 500", got.ResponseSizeInBytes)
+	}
+
+	if !slices.Equal(got.Files, []string{inputPath}) {
+		t.Errorf("report Files = %q, want [%q]", got.Files, inputPath)
 	}
 
 	if len(got.Resources) != 1 || got.Resources[0] != (jsonResource{Resource: "/api/orders/42", Count: 1}) {

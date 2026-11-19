@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -80,6 +81,82 @@ func TestWriteFileOpenError(t *testing.T) {
 	}
 	if !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("WriteFile() error = %v, want %v", err, os.ErrNotExist)
+	}
+}
+
+func TestValidateOutput(t *testing.T) {
+	directory := t.TempDir()
+	existing := filepath.Join(directory, "existing.json")
+	if err := os.WriteFile(existing, []byte("original"), 0o600); err != nil {
+		t.Fatalf("os.WriteFile() error = %v", err)
+	}
+	tests := []struct {
+		name      string
+		path      string
+		wantCause error
+		wantErr   bool
+	}{
+		{name: "new file", path: filepath.Join(directory, "new.json")},
+		{name: "empty path", wantErr: true},
+		{name: "existing file", path: existing, wantCause: os.ErrExist, wantErr: true},
+		{name: "existing directory", path: directory, wantCause: os.ErrExist, wantErr: true},
+		{name: "missing parent", path: filepath.Join(directory, "missing", "report.json"), wantCause: os.ErrNotExist, wantErr: true},
+		{name: "parent is a file", path: filepath.Join(existing, "report.json"), wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := ValidateOutput(tt.path)
+			if tt.wantErr {
+				if !errors.Is(err, ErrInvalidOutput) {
+					t.Fatalf("ValidateOutput() error = %v, want %v", err, ErrInvalidOutput)
+				}
+				if tt.wantCause != nil && !errors.Is(err, tt.wantCause) {
+					t.Errorf("ValidateOutput() error = %v, want cause %v", err, tt.wantCause)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("ValidateOutput() error = %v", err)
+			}
+			if _, err := os.Lstat(tt.path); !errors.Is(err, os.ErrNotExist) {
+				t.Errorf("ValidateOutput() created a file: Lstat error = %v", err)
+			}
+		})
+	}
+}
+
+func TestValidateOutputRejectsDanglingSymlink(t *testing.T) {
+	directory := t.TempDir()
+	path := filepath.Join(directory, "report.json")
+	if err := os.Symlink(filepath.Join(directory, "missing.json"), path); err != nil {
+		if runtime.GOOS == "windows" {
+			t.Skipf("symlink creation is unavailable: %v", err)
+		}
+		t.Fatalf("os.Symlink() error = %v", err)
+	}
+	if err := ValidateOutput(path); !errors.Is(err, ErrInvalidOutput) || !errors.Is(err, os.ErrExist) {
+		t.Errorf("ValidateOutput() error = %v, want existing output", err)
+	}
+}
+
+func TestWriteFileRejectsOutputCreatedAfterValidation(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "report.json")
+	if err := ValidateOutput(path); err != nil {
+		t.Fatalf("ValidateOutput() error = %v", err)
+	}
+	if err := os.WriteFile(path, []byte("created later"), 0o600); err != nil {
+		t.Fatalf("os.WriteFile() error = %v", err)
+	}
+	if err := WriteFile(path, []byte("new report")); !errors.Is(err, os.ErrExist) {
+		t.Fatalf("WriteFile() error = %v, want %v", err, os.ErrExist)
+	}
+	// #nosec G304 -- путь создается тестом внутри t.TempDir
+	got, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("os.ReadFile() error = %v", err)
+	}
+	if string(got) != "created later" {
+		t.Errorf("WriteFile() changed output to %q", got)
 	}
 }
 

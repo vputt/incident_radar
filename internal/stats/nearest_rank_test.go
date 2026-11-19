@@ -6,8 +6,18 @@ func TestNearestRankP95(t *testing.T) {
 	tests := []struct {
 		name   string
 		values []uint64
-		want   float64
+		want   uint64
 	}{
+		{
+			name:   "size above float64 exact integer range",
+			values: []uint64{(1 << 53) + 1},
+			want:   (1 << 53) + 1,
+		},
+		{
+			name:   "maximum uint64 size",
+			values: []uint64{^uint64(0)},
+			want:   ^uint64(0),
+		},
 		{
 			name: "empty sample",
 			want: 0,
@@ -46,7 +56,7 @@ func TestNearestRankP95(t *testing.T) {
 				calculator.Add(value)
 			}
 
-			if got := calculator.P95(); got != tt.want {
+			if got := calculator.P95(); got != (Decimal{whole: tt.want}) {
 				t.Errorf("nearestRank.P95() = %v, want %v", got, tt.want)
 			}
 		})

@@ -4,12 +4,15 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
+	"sync/atomic"
 	"testing"
 )
 
@@ -22,9 +25,9 @@ type jsonReport struct {
 }
 
 type jsonResponseSize struct {
-	Average float64 `json:"average"`
-	Max     uint64  `json:"max"`
-	P95     float64 `json:"p95"`
+	Average json.Number `json:"average"`
+	Max     uint64      `json:"max"`
+	P95     json.Number `json:"p95"`
 }
 
 type jsonResource struct {
@@ -66,9 +69,9 @@ func TestRunCreatesJSONReport(t *testing.T) {
 		Files:              []string{inputPath},
 		TotalRequestsCount: 1,
 		ResponseSizeInBytes: jsonResponseSize{
-			Average: 500,
+			Average: "500",
 			Max:     500,
-			P95:     500,
+			P95:     "500",
 		},
 		Resources: []jsonResource{
 			{Resource: "/api/orders/42", Count: 1},
@@ -216,6 +219,119 @@ func TestRunSourceErrorDoesNotCreateReport(t *testing.T) {
 
 	if _, err := os.Stat(outputPath); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("os.Stat() error = %v, want %v", err, os.ErrNotExist)
+	}
+}
+
+func TestRunReportsPreserveLargeNumbers(t *testing.T) {
+	const (
+		firstInexactFloatInteger = uint64(1)<<53 + 1
+		largeAverageBase         = uint64(1) << 47
+		maxResponseSize          = ^uint64(0)
+	)
+
+	tests := []struct {
+		name            string
+		sizes           []uint64
+		average         string
+		markdownAverage string
+		max             uint64
+		p95             string
+	}{
+		{name: "integer above float64 precision", sizes: []uint64{firstInexactFloatInteger}, average: "9007199254740993", markdownAverage: "9007199254740993.00", max: firstInexactFloatInteger, p95: "9007199254740993"},
+		{name: "maximum uint64", sizes: []uint64{maxResponseSize}, average: "18446744073709551615", markdownAverage: "18446744073709551615.00", max: maxResponseSize, p95: "18446744073709551615"},
+		{name: "large average hundredths", sizes: []uint64{largeAverageBase, largeAverageBase, largeAverageBase + 1}, average: "140737488355328.33", markdownAverage: "140737488355328.33", max: largeAverageBase + 1, p95: "140737488355329"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			directory := t.TempDir()
+			inputPath := filepath.Join(directory, "access.log")
+			var content strings.Builder
+			for _, size := range tt.sizes {
+				fmt.Fprintf(&content, "192.0.2.1 - - [01/Mar/2025:12:00:00 +0000] \"GET /large HTTP/1.1\" 200 %d \"-\" \"test\"\n", size)
+			}
+			writeIntegrationLog(t, inputPath, content.String())
+			for _, format := range []string{"json", "markdown"} {
+				t.Run(format, func(t *testing.T) {
+					extension := ".json"
+					if format == "markdown" {
+						extension = ".md"
+					}
+					outputPath := filepath.Join(directory, "report"+extension)
+					var stderr bytes.Buffer
+					code := run(t.Context(), []string{"--path", inputPath, "--format", format, "--output", outputPath}, io.Discard, &stderr, &http.Client{})
+					if code != exitSuccess {
+						t.Fatalf("run() code = %d, stderr = %q", code, stderr.String())
+					}
+					if stderr.Len() != 0 {
+						t.Errorf("run() stderr = %q, want empty output", stderr.String())
+					}
+					if format == "json" {
+						got := readJSONReport(t, outputPath)
+						want := jsonResponseSize{Average: json.Number(tt.average), Max: tt.max, P95: json.Number(tt.p95)}
+						if got.ResponseSizeInBytes != want {
+							t.Errorf("response sizes = %+v, want %+v", got.ResponseSizeInBytes, want)
+						}
+						return
+					}
+					// #nosec G304 -- output создается тестом внутри t.TempDir
+					body, err := os.ReadFile(outputPath)
+					if err != nil {
+						t.Fatalf("os.ReadFile() error = %v", err)
+					}
+					wantRow := fmt.Sprintf("| %s | %d | %s |", tt.markdownAverage, tt.max, tt.p95)
+					if !strings.Contains(string(body), wantRow) {
+						t.Errorf("Markdown report does not contain %q: %s", wantRow, body)
+					}
+				})
+			}
+		})
+	}
+}
+
+func TestRunRejectsOutputBeforeReadingSource(t *testing.T) {
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		requests.Add(1)
+		_, _ = io.WriteString(w, validRunLogLine+"\n")
+	}))
+	t.Cleanup(server.Close)
+	directory := t.TempDir()
+	existing := filepath.Join(directory, "existing.json")
+	writeIntegrationLog(t, existing, "original")
+	for _, output := range []string{existing, filepath.Join(directory, "missing", "report.json"), filepath.Join(existing, "report.json")} {
+		t.Run(output, func(t *testing.T) {
+			var stderr bytes.Buffer
+			code := run(t.Context(), []string{"--path", server.URL + "/access.log", "--output", output}, io.Discard, &stderr, server.Client())
+			if code != exitUsageError {
+				t.Errorf("run() code = %d, want %d", code, exitUsageError)
+			}
+			if !strings.Contains(stderr.String(), "invalid output") {
+				t.Errorf("run() stderr = %q, want invalid output", stderr.String())
+			}
+			if got := requests.Load(); got != 0 {
+				t.Errorf("run() made %d HTTP requests before rejecting output", got)
+			}
+		})
+	}
+}
+
+func TestRunRejectsExplicitEmptyDates(t *testing.T) {
+	input := createLogFile(t, validRunLogLine+"\n")
+	for _, flag := range []string{"--from=", "--to="} {
+		t.Run(flag, func(t *testing.T) {
+			output := filepath.Join(t.TempDir(), "report.json")
+			var stderr bytes.Buffer
+			code := run(t.Context(), []string{"--path", input, "--output", output, flag}, io.Discard, &stderr, &http.Client{})
+			if code != exitUsageError {
+				t.Errorf("run() code = %d, want %d", code, exitUsageError)
+			}
+			if !strings.Contains(stderr.String(), "date must not be empty") {
+				t.Errorf("run() stderr = %q, want empty date error", stderr.String())
+			}
+			if _, err := os.Lstat(output); !errors.Is(err, os.ErrNotExist) {
+				t.Errorf("output Lstat() error = %v, want %v", err, os.ErrNotExist)
+			}
+		})
 	}
 }
 
