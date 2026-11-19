@@ -11,6 +11,8 @@ const (
 	FormatJSON Format = "json"
 	// FormatMarkdown выбирает отчет в формате Markdown
 	FormatMarkdown Format = "markdown"
+	// FormatASCIIDoc выбирает отчет в формате AsciiDoc
+	FormatASCIIDoc Format = "asciidoc"
 	// DefaultFormat используется, если флаг --format не указан
 	DefaultFormat = FormatJSON
 )

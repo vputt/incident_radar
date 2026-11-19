@@ -38,6 +38,7 @@ type ResponseCodeStats struct {
 	Count uint64
 }
 
+// WeekdayStats содержит число запросов за день недели
 type WeekdayStats struct {
 	Weekday string
 	Count   uint64

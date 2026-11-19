@@ -67,6 +67,19 @@ func TestParse(t *testing.T) {
 			},
 		},
 		{
+			name: "asciidoc format",
+			args: []string{
+				"--path", "/logs/access.log",
+				"--format", "asciidoc",
+				"--output", "/tmp/report.adoc",
+			},
+			want: Config{
+				Path:   "/logs/access.log",
+				Format: FormatASCIIDoc,
+				Output: "/tmp/report.adoc",
+			},
+		},
+		{
 			name: "unknown flag",
 			args: []string{
 				"--path", "/logs/access.log",
@@ -214,6 +227,13 @@ func TestValidate(t *testing.T) {
 			},
 		},
 		{
+			name: "valid asciidoc stdout",
+			config: Config{
+				Path:   "/logs/access.log",
+				Format: FormatASCIIDoc,
+			},
+		},
+		{
 			name: "unsupported format",
 			config: Config{
 				Path:   "/logs/access.log",
@@ -267,6 +287,24 @@ func TestValidate(t *testing.T) {
 				Path:   "/logs/access.log",
 				Format: FormatMarkdown,
 				Output: "/tmp/report.json",
+			},
+			wantErr: ErrInvalidConfig,
+		},
+		{
+			name: "asciidoc with markdown extension",
+			config: Config{
+				Path:   "/logs/access.log",
+				Format: FormatASCIIDoc,
+				Output: "/tmp/report.md",
+			},
+			wantErr: ErrInvalidConfig,
+		},
+		{
+			name: "json with asciidoc extension",
+			config: Config{
+				Path:   "/logs/access.log",
+				Format: FormatJSON,
+				Output: "/tmp/report.adoc",
 			},
 			wantErr: ErrInvalidConfig,
 		},

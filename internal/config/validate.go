@@ -33,6 +33,8 @@ func expectedOutputExtension(format Format) (string, error) {
 		return ".json", nil
 	case FormatMarkdown:
 		return ".md", nil
+	case FormatASCIIDoc:
+		return ".adoc", nil
 	default:
 		return "", fmt.Errorf("%w: unsupported --format %q", ErrInvalidConfig, format)
 	}

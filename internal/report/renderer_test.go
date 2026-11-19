@@ -30,6 +30,11 @@ func TestNewRenderer(t *testing.T) {
 			wantFragment: "# Incident Radar",
 		},
 		{
+			name:         "asciidoc format",
+			format:       config.FormatASCIIDoc,
+			wantFragment: "= Incident Radar",
+		},
+		{
 			name:    "unsupported format",
 			format:  config.Format("smth"),
 			wantErr: true,

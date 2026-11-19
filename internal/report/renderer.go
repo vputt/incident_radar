@@ -17,6 +17,8 @@ func NewRenderer(format config.Format) (Renderer, error) {
 		return jsonRenderer{}, nil
 	case config.FormatMarkdown:
 		return markdownRenderer{}, nil
+	case config.FormatASCIIDoc:
+		return asciidocRenderer{}, nil
 	default:
 		return nil, fmt.Errorf("%w: unsupported report format %q", config.ErrInvalidConfig, format)
 	}

@@ -214,6 +214,17 @@ func TestRunWritesReportsToStdout(t *testing.T) {
 				}
 			},
 		},
+		{
+			name:   "AsciiDoc",
+			format: "asciidoc",
+			check: func(t *testing.T, content []byte) {
+				t.Helper()
+
+				if !bytes.Contains(content, []byte("= Incident Radar")) {
+					t.Errorf("AsciiDoc stdout does not contain expected report: %s", content)
+				}
+			},
+		},
 	}
 
 	for _, tt := range tests {
@@ -442,9 +453,9 @@ func TestRunReportsPreserveLargeNumbers(t *testing.T) {
 					if err != nil {
 						t.Fatalf("os.ReadFile() error = %v", err)
 					}
-					wantRow := fmt.Sprintf("| %s | %d | %s |", tt.markdownAverage, tt.max, tt.p95)
-					if !strings.Contains(string(body), wantRow) {
-						t.Errorf("Markdown report does not contain %q: %s", wantRow, body)
+					wantFragment := fmt.Sprintf("| %s | %d | %s |", tt.markdownAverage, tt.max, tt.p95)
+					if !strings.Contains(string(body), wantFragment) {
+						t.Errorf("%s report does not contain %q: %s", format, wantFragment, body)
 					}
 				})
 			}

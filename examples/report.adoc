@@ -1,0 +1,114 @@
+= Incident Radar
+
+Total requests: *7*
+
+== Files
+
+[cols="1", options="header"]
+|===
+| File
+
+| sample\_logs/access.txt
+
+|===
+
+== Response sizes
+
+[cols="1,1,1", options="header"]
+|===
+| Average
+| Max
+| P95
+
+| 300.00
+| 600
+| 600
+
+|===
+
+== Resources
+
+[cols="3,1", options="header"]
+|===
+| Resource
+| Count
+
+| /api/orders
+| 4
+
+| /api/orders/42
+| 1
+
+| /downloads/product\_1
+| 1
+
+| /health
+| 1
+
+|===
+
+== Response codes
+
+[cols="3,1", options="header"]
+|===
+| Code
+| Count
+
+| 200 OK
+| 3
+
+| 201 Created
+| 1
+
+| 304 Not Modified
+| 1
+
+| 404 Not Found
+| 1
+
+| 500 Internal Server Error
+| 1
+
+|===
+
+== Protocols
+
+[cols="1", options="header"]
+|===
+| Protocol
+
+| HTTP/1.1
+
+| HTTP/2.0
+
+|===
+
+== Requests by weekday
+
+[cols="3,1", options="header"]
+|===
+| Weekday
+| Count
+
+| Monday
+| 1
+
+| Tuesday
+| 0
+
+| Wednesday
+| 0
+
+| Thursday
+| 0
+
+| Friday
+| 1
+
+| Saturday
+| 3
+
+| Sunday
+| 2
+
+|===
