@@ -8,7 +8,7 @@ import (
 type jsonRenderer struct{}
 
 func (jsonRenderer) Render(data Data) ([]byte, error) {
-	dataInBytes, err := json.Marshal(data)
+	dataInBytes, err := json.MarshalIndent(data, "", "    ")
 	if err != nil {
 		return nil, fmt.Errorf("failed to serialize report data to JSON: %w", err)
 	}

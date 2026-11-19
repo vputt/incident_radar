@@ -17,6 +17,7 @@ func TestWriteFileCreatesNewFile(t *testing.T) {
 		t.Fatalf("WriteFile() error = %v", err)
 	}
 
+	// #nosec G304 -- путь создается тестом внутри t.TempDir
 	got, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("os.ReadFile() error = %v", err)
@@ -59,6 +60,7 @@ func TestWriteFileDoesNotOverwriteExistingFile(t *testing.T) {
 		t.Fatalf("WriteFile() error = %v, want %v", err, os.ErrExist)
 	}
 
+	// #nosec G304 -- путь создается тестом внутри t.TempDir
 	got, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("os.ReadFile() error = %v", err)

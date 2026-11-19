@@ -10,6 +10,7 @@ import (
 
 // WriteFile сохраняет готовый отчет в новый файл без перезаписи существующего
 func WriteFile(path string, content []byte) error {
+	// #nosec G304 -- путь явно передается пользователем локальной CLI-утилиты
 	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if err != nil {
 		return fmt.Errorf("%w: create report file %q: %w", ErrInvalidOutput, path, err)

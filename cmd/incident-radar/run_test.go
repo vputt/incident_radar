@@ -127,6 +127,7 @@ func TestRunExistingOutput(t *testing.T) {
 		t.Errorf("run() code = %d, want %d", code, exitUsageError)
 	}
 
+	// #nosec G304 -- output создается тестом внутри t.TempDir
 	got, err := os.ReadFile(outputPath)
 	if err != nil {
 		t.Fatalf("os.ReadFile() error = %v", err)

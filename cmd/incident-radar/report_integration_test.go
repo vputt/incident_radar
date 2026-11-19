@@ -104,6 +104,7 @@ func TestRunCreatesMarkdownReport(t *testing.T) {
 		t.Errorf("run() stderr = %q, want empty output", stderr.String())
 	}
 
+	// #nosec G304 -- output создается тестом внутри t.TempDir
 	content, err := os.ReadFile(outputPath)
 	if err != nil {
 		t.Fatalf("os.ReadFile() error = %v", err)
@@ -221,6 +222,7 @@ func TestRunSourceErrorDoesNotCreateReport(t *testing.T) {
 func readJSONReport(t *testing.T, path string) jsonReport {
 	t.Helper()
 
+	// #nosec G304 -- путь создается тестом внутри t.TempDir
 	content, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("os.ReadFile() error = %v", err)

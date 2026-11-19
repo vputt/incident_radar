@@ -4,6 +4,9 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"incidentradar/internal/config"
+	"incidentradar/internal/source"
+	"incidentradar/internal/stream"
 	"io"
 	"net/http"
 	"os"
@@ -13,10 +16,6 @@ import (
 	"testing"
 	"testing/iotest"
 	"time"
-
-	"incidentradar/internal/config"
-	"incidentradar/internal/source"
-	"incidentradar/internal/stream"
 )
 
 func TestRun(t *testing.T) {

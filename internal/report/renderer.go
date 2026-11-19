@@ -2,7 +2,6 @@ package report
 
 import (
 	"fmt"
-
 	"incidentradar/internal/config"
 )
 

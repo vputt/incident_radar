@@ -2,10 +2,9 @@ package report
 
 import (
 	"errors"
+	"incidentradar/internal/config"
 	"strings"
 	"testing"
-
-	"incidentradar/internal/config"
 )
 
 func TestNewRenderer(t *testing.T) {
@@ -18,12 +17,12 @@ func TestNewRenderer(t *testing.T) {
 		{
 			name:         "json format",
 			format:       config.FormatJSON,
-			wantFragment: `"totalRequestsCount":0`,
+			wantFragment: `"totalRequestsCount"`,
 		},
 		{
 			name:         "default format",
 			format:       config.DefaultFormat,
-			wantFragment: `"totalRequestsCount":0`,
+			wantFragment: `"totalRequestsCount"`,
 		},
 		{
 			name:         "markdown format",

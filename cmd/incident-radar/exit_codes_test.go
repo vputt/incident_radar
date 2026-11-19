@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"errors"
+	"incidentradar/internal/config"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -10,8 +11,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"incidentradar/internal/config"
 )
 
 func TestRunReadErrorExitCode(t *testing.T) {
