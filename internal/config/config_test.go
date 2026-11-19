@@ -27,6 +27,16 @@ func TestParse(t *testing.T) {
 			},
 		},
 		{
+			name: "default format with stdout",
+			args: []string{
+				"--path", "/logs/access.log",
+			},
+			want: Config{
+				Path:   "/logs/access.log",
+				Format: DefaultFormat,
+			},
+		},
+		{
 			name: "custom long flags",
 			args: []string{
 				"--path", "/logs/access.log",
@@ -190,12 +200,18 @@ func TestValidate(t *testing.T) {
 			wantErr: ErrInvalidConfig,
 		},
 		{
-			name: "missing output",
+			name: "valid json stdout",
 			config: Config{
 				Path:   "/logs/access.log",
 				Format: FormatJSON,
 			},
-			wantErr: ErrInvalidConfig,
+		},
+		{
+			name: "valid markdown stdout",
+			config: Config{
+				Path:   "/logs/access.log",
+				Format: FormatMarkdown,
+			},
 		},
 		{
 			name: "unsupported format",
@@ -203,6 +219,14 @@ func TestValidate(t *testing.T) {
 				Path:   "/logs/access.log",
 				Format: Format("xml"),
 				Output: "/tmp/report.xml",
+			},
+			wantErr: ErrInvalidConfig,
+		},
+		{
+			name: "unsupported format with stdout",
+			config: Config{
+				Path:   "/logs/access.log",
+				Format: Format("xml"),
 			},
 			wantErr: ErrInvalidConfig,
 		},

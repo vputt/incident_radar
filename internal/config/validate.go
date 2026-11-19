@@ -11,10 +11,6 @@ func (c Config) Validate() error {
 		return fmt.Errorf("%w: --path is required", ErrInvalidConfig)
 	}
 
-	if c.Output == "" {
-		return fmt.Errorf("%w: --output is required", ErrInvalidConfig)
-	}
-
 	expectedExtension, err := expectedOutputExtension(c.Format)
 	if err != nil {
 		return err
@@ -25,13 +21,8 @@ func (c Config) Validate() error {
 	}
 
 	actualExtension := filepath.Ext(c.Output)
-	if actualExtension != expectedExtension {
-		return fmt.Errorf(
-			"%w: output extension for format %q must be %q",
-			ErrInvalidConfig,
-			c.Format,
-			expectedExtension,
-		)
+	if c.Output != "" && actualExtension != expectedExtension {
+		return fmt.Errorf("%w: output extension for format %q must be %q", ErrInvalidConfig, c.Format, expectedExtension)
 	}
 	return nil
 }

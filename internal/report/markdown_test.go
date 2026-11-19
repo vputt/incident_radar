@@ -1,6 +1,9 @@
 package report
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestMarkdownRendererRender(t *testing.T) {
 	data := Data{
@@ -55,8 +58,8 @@ Total requests: **100**
 
 | Code | Count |
 |---:|---:|
-| 200 | 80 |
-| 404 | 20 |
+| 200 OK | 80 |
+| 404 Not Found | 20 |
 `
 
 	if string(got) != want {
@@ -100,6 +103,23 @@ Total requests: **0**
 
 	if string(got) != want {
 		t.Errorf("Render() = %q, want %q", got, want)
+	}
+}
+
+func TestWriteResponseCodesUnknownStatus(t *testing.T) {
+	var builder strings.Builder
+
+	writeResponseCodes(&builder, []ResponseCode{{Code: 599, Count: 1}})
+
+	const want = `## Response codes
+
+| Code | Count |
+|---:|---:|
+| 599 | 1 |
+
+`
+	if builder.String() != want {
+		t.Errorf("writeResponseCodes() = %q, want %q", builder.String(), want)
 	}
 }
 

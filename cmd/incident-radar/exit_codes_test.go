@@ -93,6 +93,21 @@ func TestRunInvalidOutputDirectoryExitCode(t *testing.T) {
 	}
 }
 
+func TestRunStdoutWriteErrorExitCode(t *testing.T) {
+	inputPath := filepath.Join(t.TempDir(), "access.log")
+	writeIntegrationLog(t, inputPath, validRunLogLine+"\n")
+	writeErr := errors.New("stdout failed")
+	var stderr bytes.Buffer
+
+	code := run(t.Context(), []string{"--path", inputPath}, failingWriter{err: writeErr}, &stderr, &http.Client{})
+	if code != exitInternalError {
+		t.Errorf("run() code = %d, want %d", code, exitInternalError)
+	}
+	if !strings.Contains(stderr.String(), "write report to stdout") || !strings.Contains(stderr.String(), writeErr.Error()) {
+		t.Errorf("run() stderr = %q, want stdout write error", stderr.String())
+	}
+}
+
 func TestReportErrorInternalErrorExitCode(t *testing.T) {
 	internalErr := errors.New("internal failure")
 	var stderr bytes.Buffer

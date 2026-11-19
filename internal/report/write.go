@@ -53,11 +53,18 @@ func WriteFile(path string, content []byte) error {
 	return nil
 }
 
-func writeAndClose(destination io.WriteCloser, content []byte) error {
-	_, writeErr := io.Copy(destination, bytes.NewReader(content))
-	if writeErr != nil {
-		writeErr = fmt.Errorf("write report: %w", writeErr)
+// Write записывает готовый отчет в переданное назначение
+func Write(destination io.Writer, content []byte) error {
+	_, err := io.Copy(destination, bytes.NewReader(content))
+	if err != nil {
+		return fmt.Errorf("write report: %w", err)
 	}
+
+	return nil
+}
+
+func writeAndClose(destination io.WriteCloser, content []byte) error {
+	writeErr := Write(destination, content)
 
 	closeErr := destination.Close()
 	if closeErr != nil {

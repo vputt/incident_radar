@@ -18,14 +18,16 @@ const (
 	exitUsageError    = 2
 )
 
-func run(ctx context.Context, args []string, _, stderr io.Writer, client *http.Client) int {
+func run(ctx context.Context, args []string, stdout, stderr io.Writer, client *http.Client) int {
 	cfg, err := config.Parse(args)
 	if err != nil {
 		return reportError(stderr, err)
 	}
 
-	if outputErr := report.ValidateOutput(cfg.Output); outputErr != nil {
-		return reportError(stderr, outputErr)
+	if cfg.Output != "" {
+		if outputErr := report.ValidateOutput(cfg.Output); outputErr != nil {
+			return reportError(stderr, outputErr)
+		}
 	}
 
 	result, err := app.Run(ctx, cfg, client, stderr)
@@ -44,7 +46,11 @@ func run(ctx context.Context, args []string, _, stderr io.Writer, client *http.C
 		return reportError(stderr, fmt.Errorf("render report: %w", err))
 	}
 
-	if err := report.WriteFile(cfg.Output, body); err != nil {
+	if cfg.Output == "" {
+		if err := report.Write(stdout, body); err != nil {
+			return reportError(stderr, fmt.Errorf("write report to stdout: %w", err))
+		}
+	} else if err := report.WriteFile(cfg.Output, body); err != nil {
 		return reportError(stderr, fmt.Errorf("save report: %w", err))
 	}
 

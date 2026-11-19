@@ -24,6 +24,10 @@ func TestIncidentRadarBinary(t *testing.T) {
 		testBinaryCreatesMarkdownReport(t, binaryPath)
 	})
 
+	t.Run("writes JSON report to stdout", func(t *testing.T) {
+		testBinaryWritesJSONReportToStdout(t, binaryPath)
+	})
+
 	t.Run("rejects missing path", func(t *testing.T) {
 		testBinaryMissingPathExitCode(t, binaryPath)
 	})
@@ -31,6 +35,28 @@ func TestIncidentRadarBinary(t *testing.T) {
 	t.Run("does not overwrite output", func(t *testing.T) {
 		testBinaryDoesNotOverwriteOutput(t, binaryPath)
 	})
+}
+
+func testBinaryWritesJSONReportToStdout(t *testing.T, binaryPath string) {
+	t.Helper()
+
+	inputPath := createLogFile(t, validRunLogLine+"\n")
+	stdout, stderr, code := runBinary(t, binaryPath, "--path", inputPath, "--format", "json")
+
+	if code != exitSuccess {
+		t.Fatalf("incident-radar code = %d, want %d, stderr = %q", code, exitSuccess, stderr)
+	}
+	if stderr != "" {
+		t.Errorf("incident-radar stderr = %q, want empty output", stderr)
+	}
+
+	var got jsonReport
+	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+		t.Fatalf("json.Unmarshal() error = %v, stdout = %q", err, stdout)
+	}
+	if got.TotalRequestsCount != 1 {
+		t.Errorf("report TotalRequestsCount = %d, want 1", got.TotalRequestsCount)
+	}
 }
 
 func testBinaryCreatesJSONReport(t *testing.T, binaryPath string) {
@@ -136,7 +162,7 @@ func testBinaryCreatesMarkdownReport(t *testing.T, binaryPath string) {
 		"## Resources",
 		"| /api/orders/42 | 1 |",
 		"## Response codes",
-		"| 404 | 1 |",
+		"| 404 Not Found | 1 |",
 	}
 
 	for _, fragment := range wantFragments {

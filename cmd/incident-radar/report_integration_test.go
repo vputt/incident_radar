@@ -123,12 +123,98 @@ func TestRunCreatesMarkdownReport(t *testing.T) {
 		"## Resources",
 		"| /api/orders/42 | 1 |",
 		"## Response codes",
-		"| 404 | 1 |",
+		"| 404 Not Found | 1 |",
 	}
 	for _, fragment := range wantFragments {
 		if !strings.Contains(reportText, fragment) {
 			t.Errorf("Markdown report does not contain %q\nreport:\n%s", fragment, reportText)
 		}
+	}
+}
+
+func TestRunWritesReportsToStdout(t *testing.T) {
+	tests := []struct {
+		name   string
+		format string
+		check  func(*testing.T, []byte)
+	}{
+		{
+			name:   "JSON",
+			format: "json",
+			check: func(t *testing.T, content []byte) {
+				t.Helper()
+
+				var got jsonReport
+				if err := json.Unmarshal(content, &got); err != nil {
+					t.Fatalf("json.Unmarshal() error = %v, content = %q", err, content)
+				}
+				if got.TotalRequestsCount != 1 {
+					t.Errorf("JSON report TotalRequestsCount = %d, want 1", got.TotalRequestsCount)
+				}
+			},
+		},
+		{
+			name:   "Markdown",
+			format: "markdown",
+			check: func(t *testing.T, content []byte) {
+				t.Helper()
+
+				if !bytes.Contains(content, []byte("# Incident Radar")) || !bytes.Contains(content, []byte("| 404 Not Found | 1 |")) {
+					t.Errorf("Markdown stdout does not contain expected report: %s", content)
+				}
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			directory := t.TempDir()
+			inputPath := filepath.Join(directory, "access.log")
+			writeIntegrationLog(t, inputPath, validRunLogLine+"\n")
+			var stdout bytes.Buffer
+			var stderr bytes.Buffer
+
+			code := run(t.Context(), []string{"--path", inputPath, "--format", tt.format}, &stdout, &stderr, &http.Client{})
+			if code != exitSuccess {
+				t.Fatalf("run() code = %d, want %d, stderr = %q", code, exitSuccess, stderr.String())
+			}
+			if stderr.Len() != 0 {
+				t.Errorf("run() stderr = %q, want empty output", stderr.String())
+			}
+
+			tt.check(t, stdout.Bytes())
+
+			entries, err := os.ReadDir(directory)
+			if err != nil {
+				t.Fatalf("os.ReadDir() error = %v", err)
+			}
+			if len(entries) != 1 || entries[0].Name() != "access.log" {
+				t.Errorf("output files = %v, want only access.log", entries)
+			}
+		})
+	}
+}
+
+func TestRunStdoutKeepsWarningsInStderr(t *testing.T) {
+	inputPath := filepath.Join(t.TempDir(), "mixed.log")
+	writeIntegrationLog(t, inputPath, "malformed line\n"+validRunLogLine+"\n")
+	var stdout bytes.Buffer
+	var stderr bytes.Buffer
+
+	code := run(t.Context(), []string{"--path", inputPath}, &stdout, &stderr, &http.Client{})
+	if code != exitSuccess {
+		t.Fatalf("run() code = %d, want %d, stderr = %q", code, exitSuccess, stderr.String())
+	}
+	if stderr.String() != "WARN: skipped malformed log line\n" {
+		t.Errorf("run() stderr = %q, want malformed line warning", stderr.String())
+	}
+
+	var got jsonReport
+	if err := json.Unmarshal(stdout.Bytes(), &got); err != nil {
+		t.Fatalf("json.Unmarshal() error = %v, stdout = %q", err, stdout.String())
+	}
+	if got.TotalRequestsCount != 1 {
+		t.Errorf("JSON report TotalRequestsCount = %d, want 1", got.TotalRequestsCount)
 	}
 }
 

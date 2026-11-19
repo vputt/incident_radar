@@ -27,8 +27,8 @@ Total requests: **7**
 
 | Code | Count |
 |---:|---:|
-| 200 | 3 |
-| 201 | 1 |
-| 304 | 1 |
-| 404 | 1 |
-| 500 | 1 |
+| 200 OK | 3 |
+| 201 Created | 1 |
+| 304 Not Modified | 1 |
+| 404 Not Found | 1 |
+| 500 Internal Server Error | 1 |

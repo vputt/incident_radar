@@ -10,6 +10,39 @@ import (
 	"testing"
 )
 
+func TestWrite(t *testing.T) {
+	content := []byte("report content")
+	var destination bytes.Buffer
+
+	if err := Write(&destination, content); err != nil {
+		t.Fatalf("Write() error = %v", err)
+	}
+	if !bytes.Equal(destination.Bytes(), content) {
+		t.Errorf("Write() content = %q, want %q", destination.Bytes(), content)
+	}
+}
+
+func TestWriteErrors(t *testing.T) {
+	writeErr := errors.New("write failed")
+	tests := []struct {
+		name        string
+		destination io.Writer
+		wantErr     error
+	}{
+		{name: "write error", destination: failingReportWriter{err: writeErr}, wantErr: writeErr},
+		{name: "short write", destination: failingReportWriter{shortWrite: true}, wantErr: io.ErrShortWrite},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := Write(tt.destination, []byte("report"))
+			if !errors.Is(err, tt.wantErr) {
+				t.Errorf("Write() error = %v, want %v", err, tt.wantErr)
+			}
+		})
+	}
+}
+
 func TestWriteFileCreatesNewFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "report.json")
 	content := []byte("{\"totalRequestsCount\":1}\n")
@@ -247,6 +280,22 @@ type trackingWriteCloser struct {
 	closeErr   error
 	shortWrite bool
 	closed     bool
+}
+
+type failingReportWriter struct {
+	err        error
+	shortWrite bool
+}
+
+func (w failingReportWriter) Write(content []byte) (int, error) {
+	if w.err != nil {
+		return 0, w.err
+	}
+	if w.shortWrite && len(content) > 0 {
+		return len(content) - 1, nil
+	}
+
+	return len(content), nil
 }
 
 func (w *trackingWriteCloser) Write(content []byte) (int, error) {

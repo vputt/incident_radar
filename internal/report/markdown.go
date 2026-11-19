@@ -1,6 +1,7 @@
 package report
 
 import (
+	"net/http"
 	"strconv"
 	"strings"
 )
@@ -71,9 +72,13 @@ func writeResponseCodes(builder *strings.Builder, codes []ResponseCode) {
 	builder.WriteString("|---:|---:|\n")
 
 	for _, code := range codes {
-		codeValue := strconv.Itoa(code.Code)
+		status := strconv.Itoa(code.Code)
 		count := strconv.FormatUint(code.Count, 10)
-		writeMarkdownRow(builder, codeValue, count)
+
+		if name := http.StatusText(code.Code); name != "" {
+			status += " " + name
+		}
+		writeMarkdownRow(builder, status, count)
 	}
 
 	builder.WriteByte('\n')
