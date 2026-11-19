@@ -4,17 +4,19 @@ import (
 	"cmp"
 	"math/big"
 	"slices"
+	"time"
 )
 
 const topResourcesLimit = 10
 
 // Result содержит готовую статистику по обработанным записям
 type Result struct {
-	TotalRequests uint64
-	ResponseSize  ResponseSizeStats
-	Resources     []ResourceStats
-	ResponseCodes []ResponseCodeStats
-	Protocols     []string
+	TotalRequests     uint64
+	ResponseSize      ResponseSizeStats
+	Resources         []ResourceStats
+	ResponseCodes     []ResponseCodeStats
+	Protocols         []string
+	RequestsByWeekday [7]WeekdayStats
 }
 
 // ResponseSizeStats содержит агрегированные размеры ответов
@@ -36,6 +38,11 @@ type ResponseCodeStats struct {
 	Count uint64
 }
 
+type WeekdayStats struct {
+	Weekday string
+	Count   uint64
+}
+
 // Result формирует независимый итог из накопленной статистики
 func (a *Aggregator) Result() Result {
 	return Result{
@@ -45,9 +52,10 @@ func (a *Aggregator) Result() Result {
 			Max:     a.maxResponseSize,
 			P95:     a.percentiles.P95(),
 		},
-		Resources:     topResources(a.resourceCounts),
-		ResponseCodes: responseCodeStats(a.responseCodes),
-		Protocols:     protocolStats(a.protocols),
+		Resources:         topResources(a.resourceCounts),
+		ResponseCodes:     responseCodeStats(a.responseCodes),
+		Protocols:         protocolStats(a.protocols),
+		RequestsByWeekday: weekdayStats(a.weekdayCounts),
 	}
 }
 
@@ -165,5 +173,14 @@ func protocolStats(protocols map[string]struct{}) []string {
 	}
 
 	slices.Sort(result)
+	return result
+}
+
+func weekdayStats(counts [7]uint64) [7]WeekdayStats {
+	var result [7]WeekdayStats
+	for index, count := range counts {
+		weekday := time.Weekday((index + int(time.Monday)) % 7)
+		result[index] = WeekdayStats{Weekday: weekday.String(), Count: count}
+	}
 	return result
 }

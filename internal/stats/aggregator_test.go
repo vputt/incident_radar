@@ -6,6 +6,7 @@ import (
 	"math/big"
 	"slices"
 	"testing"
+	"time"
 )
 
 func TestAggregatorAdd(t *testing.T) {
@@ -237,5 +238,56 @@ func TestAggregatorResultLimitsResourcesToTopTen(t *testing.T) {
 	got := aggregator.Result().Resources
 	if !slices.Equal(got, want) {
 		t.Errorf("Result.Resources = %v, want %v", got, want)
+	}
+}
+
+func TestAggregatorResultRequestsByWeekday(t *testing.T) {
+	location := time.FixedZone("UTC+3", 3*60*60)
+	aggregator := NewAggregator()
+	timestamps := []time.Time{
+		time.Date(2025, time.March, 3, 10, 0, 0, 0, location),
+		time.Date(2025, time.March, 3, 23, 59, 0, 0, location),
+		time.Date(2025, time.March, 5, 12, 0, 0, 0, location),
+		time.Date(2025, time.March, 9, 12, 0, 0, 0, location),
+	}
+	for _, timestamp := range timestamps {
+		aggregator.Add(nginx.LogRecord{Timestamp: timestamp})
+	}
+
+	want := [7]WeekdayStats{
+		{Weekday: "Monday", Count: 2},
+		{Weekday: "Tuesday", Count: 0},
+		{Weekday: "Wednesday", Count: 1},
+		{Weekday: "Thursday", Count: 0},
+		{Weekday: "Friday", Count: 0},
+		{Weekday: "Saturday", Count: 0},
+		{Weekday: "Sunday", Count: 1},
+	}
+	got := aggregator.Result()
+	if got.RequestsByWeekday != want {
+		t.Errorf("Result.RequestsByWeekday = %v, want %v", got.RequestsByWeekday, want)
+	}
+
+	var total uint64
+	for _, weekday := range got.RequestsByWeekday {
+		total += weekday.Count
+	}
+	if total != got.TotalRequests {
+		t.Errorf("weekday total = %d, want TotalRequests %d", total, got.TotalRequests)
+	}
+}
+
+func TestAggregatorUsesTimestampLocationForWeekday(t *testing.T) {
+	location := time.FixedZone("UTC-2", -2*60*60)
+	timestamp := time.Date(2025, time.March, 2, 23, 30, 0, 0, location)
+	aggregator := NewAggregator()
+	aggregator.Add(nginx.LogRecord{Timestamp: timestamp})
+
+	got := aggregator.Result().RequestsByWeekday
+	if got[6] != (WeekdayStats{Weekday: "Sunday", Count: 1}) {
+		t.Errorf("Sunday stats = %+v, want one request", got[6])
+	}
+	if got[0].Count != 0 {
+		t.Errorf("Monday count = %d, want 0", got[0].Count)
 	}
 }

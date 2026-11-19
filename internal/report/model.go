@@ -7,12 +7,13 @@ import (
 
 // Data содержит данные итогового отчета
 type Data struct {
-	Files               []string       `json:"files"`
-	TotalRequestsCount  uint64         `json:"totalRequestsCount"`
-	ResponseSizeInBytes ResponseSize   `json:"responseSizeInBytes"`
-	Resources           []Resource     `json:"resources"`
-	ResponseCodes       []ResponseCode `json:"responseCodes"`
-	Protocols           []string       `json:"protocols"`
+	Files               []string           `json:"files"`
+	TotalRequestsCount  uint64             `json:"totalRequestsCount"`
+	ResponseSizeInBytes ResponseSize       `json:"responseSizeInBytes"`
+	Resources           []Resource         `json:"resources"`
+	ResponseCodes       []ResponseCode     `json:"responseCodes"`
+	Protocols           []string           `json:"protocols"`
+	RequestsByWeekday   [7]WeekdayRequests `json:"requestsByWeekday"`
 }
 
 // ResponseSize содержит статистику размеров ответов
@@ -32,6 +33,12 @@ type Resource struct {
 type ResponseCode struct {
 	Code  int    `json:"code"`
 	Count uint64 `json:"count"`
+}
+
+// WeekdayRequests содержит число запросов за день недели
+type WeekdayRequests struct {
+	Weekday string `json:"weekday"`
+	Count   uint64 `json:"count"`
 }
 
 // NewData создает модель отчета из списка источников и готовой статистики
@@ -58,6 +65,14 @@ func NewData(files []string, stat stats.Result) Data {
 	protocolsCopy := make([]string, len(stat.Protocols))
 	copy(protocolsCopy, stat.Protocols)
 
+	var requestsByWeekday [7]WeekdayRequests
+	for i, weekday := range stat.RequestsByWeekday {
+		if weekday.Weekday == "" {
+			weekday.Weekday = [...]string{"Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"}[i]
+		}
+		requestsByWeekday[i] = WeekdayRequests{Weekday: weekday.Weekday, Count: weekday.Count}
+	}
+
 	return Data{
 		Files:              filesCopy,
 		TotalRequestsCount: stat.TotalRequests,
@@ -66,8 +81,9 @@ func NewData(files []string, stat stats.Result) Data {
 			Max:     stat.ResponseSize.Max,
 			P95:     stat.ResponseSize.P95,
 		},
-		Resources:     resourcesCopy,
-		ResponseCodes: responseCodesCopy,
-		Protocols:     protocolsCopy,
+		Resources:         resourcesCopy,
+		ResponseCodes:     responseCodesCopy,
+		Protocols:         protocolsCopy,
+		RequestsByWeekday: requestsByWeekday,
 	}
 }

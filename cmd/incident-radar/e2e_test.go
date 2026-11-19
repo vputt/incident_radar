@@ -120,6 +120,10 @@ func testBinaryCreatesJSONReport(t *testing.T, binaryPath string) {
 	if !slices.Equal(got.Protocols, []string{"HTTP/2.0"}) {
 		t.Errorf("report Protocols = %v, want [HTTP/2.0]", got.Protocols)
 	}
+
+	if got.RequestsByWeekday != jsonWeekdays(0, 0, 0, 0, 0, 0, 1) {
+		t.Errorf("report RequestsByWeekday = %v, want one Sunday request", got.RequestsByWeekday)
+	}
 }
 
 func testBinaryCreatesMarkdownReport(t *testing.T, binaryPath string) {
@@ -169,6 +173,8 @@ func testBinaryCreatesMarkdownReport(t *testing.T, binaryPath string) {
 		"| 404 Not Found | 1 |",
 		"## Protocols",
 		"| HTTP/2.0 |",
+		"## Requests by weekday",
+		"| Sunday | 1 |",
 	}
 
 	for _, fragment := range wantFragments {

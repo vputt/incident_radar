@@ -25,7 +25,8 @@ func TestJSONRendererRender(t *testing.T) {
 			{Code: 200, Count: 80},
 			{Code: 404, Count: 20},
 		},
-		Protocols: []string{"HTTP/1.1", "HTTP/2.0"},
+		Protocols:         []string{"HTTP/1.1", "HTTP/2.0"},
+		RequestsByWeekday: testWeekdayRequests(10, 20, 30, 40, 0, 0, 0),
 	}
 
 	renderer := jsonRenderer{}
@@ -50,7 +51,16 @@ func TestJSONRendererRender(t *testing.T) {
 			{"code": 200, "count": 80},
 			{"code": 404, "count": 20}
 		],
-		"protocols": ["HTTP/1.1", "HTTP/2.0"]
+		"protocols": ["HTTP/1.1", "HTTP/2.0"],
+		"requestsByWeekday": [
+			{"weekday": "Monday", "count": 10},
+			{"weekday": "Tuesday", "count": 20},
+			{"weekday": "Wednesday", "count": 30},
+			{"weekday": "Thursday", "count": 40},
+			{"weekday": "Friday", "count": 0},
+			{"weekday": "Saturday", "count": 0},
+			{"weekday": "Sunday", "count": 0}
+		]
 	}`
 
 	assertJSONEqual(t, got, []byte(want))
@@ -79,7 +89,16 @@ func TestJSONRendererRenderEmptyData(t *testing.T) {
 		},
 		"resources": [],
 		"responseCodes": [],
-		"protocols": []
+		"protocols": [],
+		"requestsByWeekday": [
+			{"weekday": "Monday", "count": 0},
+			{"weekday": "Tuesday", "count": 0},
+			{"weekday": "Wednesday", "count": 0},
+			{"weekday": "Thursday", "count": 0},
+			{"weekday": "Friday", "count": 0},
+			{"weekday": "Saturday", "count": 0},
+			{"weekday": "Sunday", "count": 0}
+		]
 	}`
 
 	assertJSONEqual(t, got, []byte(want))

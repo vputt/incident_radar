@@ -23,6 +23,15 @@ func TestNewData(t *testing.T) {
 			{Code: 404, Count: 20},
 		},
 		Protocols: []string{"HTTP/1.1", "HTTP/2.0"},
+		RequestsByWeekday: [7]stats.WeekdayStats{
+			{Weekday: "Monday", Count: 10},
+			{Weekday: "Tuesday", Count: 20},
+			{Weekday: "Wednesday", Count: 30},
+			{Weekday: "Thursday", Count: 40},
+			{Weekday: "Friday", Count: 0},
+			{Weekday: "Saturday", Count: 0},
+			{Weekday: "Sunday", Count: 0},
+		},
 	}
 	files := []string{"file1.log", "file2.log"}
 
@@ -43,7 +52,8 @@ func TestNewData(t *testing.T) {
 			{Code: 200, Count: 80},
 			{Code: 404, Count: 20},
 		},
-		Protocols: []string{"HTTP/1.1", "HTTP/2.0"},
+		Protocols:         []string{"HTTP/1.1", "HTTP/2.0"},
+		RequestsByWeekday: testWeekdayRequests(10, 20, 30, 40, 0, 0, 0),
 	}
 
 	if !reflect.DeepEqual(got, want) {
@@ -60,7 +70,8 @@ func TestNewDataCopiesInputSlices(t *testing.T) {
 		ResponseCodes: []stats.ResponseCodeStats{
 			{Code: 200, Count: 10},
 		},
-		Protocols: []string{"HTTP/1.1"},
+		Protocols:         []string{"HTTP/1.1"},
+		RequestsByWeekday: [7]stats.WeekdayStats{{Weekday: "Monday", Count: 10}},
 	}
 
 	got := NewData(files, statistics)
@@ -69,6 +80,7 @@ func TestNewDataCopiesInputSlices(t *testing.T) {
 	statistics.Resources[0].Resource = "/changed"
 	statistics.ResponseCodes[0].Code = 500
 	statistics.Protocols[0] = "changed"
+	statistics.RequestsByWeekday[0].Count = 999
 
 	if got.Files[0] != "first.log" {
 		t.Error("NewData() Files changed through input slice")
@@ -85,6 +97,10 @@ func TestNewDataCopiesInputSlices(t *testing.T) {
 	if got.Protocols[0] != "HTTP/1.1" {
 		t.Error("NewData() Protocols changed through input slice")
 	}
+
+	if got.RequestsByWeekday[0].Count != 10 {
+		t.Error("NewData() RequestsByWeekday changed through input array")
+	}
 }
 
 func TestNewDataEmptyStatistics(t *testing.T) {
@@ -97,9 +113,10 @@ func TestNewDataEmptyStatistics(t *testing.T) {
 			Max:     0,
 			P95:     stats.Decimal{},
 		},
-		Resources:     []Resource{},
-		ResponseCodes: []ResponseCode{},
-		Protocols:     []string{},
+		Resources:         []Resource{},
+		ResponseCodes:     []ResponseCode{},
+		Protocols:         []string{},
+		RequestsByWeekday: testWeekdayRequests(0, 0, 0, 0, 0, 0, 0),
 	}
 
 	if !reflect.DeepEqual(got, want) {
@@ -115,4 +132,13 @@ func testDecimal(t *testing.T, whole uint64, hundredths uint8) stats.Decimal {
 		t.Fatalf("NewDecimal() error = %v", err)
 	}
 	return value
+}
+
+func testWeekdayRequests(counts ...uint64) [7]WeekdayRequests {
+	weekdays := [...]string{"Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"}
+	var result [7]WeekdayRequests
+	for i, weekday := range weekdays {
+		result[i] = WeekdayRequests{Weekday: weekday, Count: counts[i]}
+	}
+	return result
 }

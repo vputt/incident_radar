@@ -17,12 +17,13 @@ import (
 )
 
 type jsonReport struct {
-	Files               []string           `json:"files"`
-	TotalRequestsCount  uint64             `json:"totalRequestsCount"`
-	ResponseSizeInBytes jsonResponseSize   `json:"responseSizeInBytes"`
-	Resources           []jsonResource     `json:"resources"`
-	ResponseCodes       []jsonResponseCode `json:"responseCodes"`
-	Protocols           []string           `json:"protocols"`
+	Files               []string               `json:"files"`
+	TotalRequestsCount  uint64                 `json:"totalRequestsCount"`
+	ResponseSizeInBytes jsonResponseSize       `json:"responseSizeInBytes"`
+	Resources           []jsonResource         `json:"resources"`
+	ResponseCodes       []jsonResponseCode     `json:"responseCodes"`
+	Protocols           []string               `json:"protocols"`
+	RequestsByWeekday   [7]jsonWeekdayRequests `json:"requestsByWeekday"`
 }
 
 type jsonResponseSize struct {
@@ -39,6 +40,11 @@ type jsonResource struct {
 type jsonResponseCode struct {
 	Code  int    `json:"code"`
 	Count uint64 `json:"count"`
+}
+
+type jsonWeekdayRequests struct {
+	Weekday string `json:"weekday"`
+	Count   uint64 `json:"count"`
 }
 
 func TestRunCreatesJSONReport(t *testing.T) {
@@ -80,11 +86,51 @@ func TestRunCreatesJSONReport(t *testing.T) {
 		ResponseCodes: []jsonResponseCode{
 			{Code: 404, Count: 1},
 		},
-		Protocols: []string{"HTTP/2.0"},
+		Protocols:         []string{"HTTP/2.0"},
+		RequestsByWeekday: jsonWeekdays(0, 0, 0, 0, 0, 0, 1),
 	}
 
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("JSON report = %+v, want %+v", got, want)
+	}
+}
+
+func TestRunRequestsByWeekdayIncludeOnlyFilteredRecords(t *testing.T) {
+	inputPath := filepath.Join(t.TempDir(), "weekdays.log")
+	content := strings.Join([]string{
+		`192.0.2.1 - - [02/Mar/2025:12:00:00 +0000] "GET /outside HTTP/1.1" 200 10 "-" "test"`,
+		`192.0.2.1 - - [03/Mar/2025:12:00:00 +0000] "GET /monday HTTP/1.1" 200 20 "-" "test"`,
+		`192.0.2.1 - - [03/Mar/2025:13:00:00 +0000] "GET /monday-again HTTP/1.1" 200 30 "-" "test"`,
+		`192.0.2.1 - - [05/Mar/2025:12:00:00 +0000] "GET /wednesday HTTP/1.1" 200 40 "-" "test"`,
+		`192.0.2.1 - - [10/Mar/2025:12:00:00 +0000] "GET /outside HTTP/1.1" 200 50 "-" "test"`,
+	}, "\n") + "\n"
+	writeIntegrationLog(t, inputPath, content)
+
+	var jsonOutput bytes.Buffer
+	var stderr bytes.Buffer
+	args := []string{"--path", inputPath, "--from", "2025-03-03", "--to", "2025-03-09", "--format", "json"}
+	if code := run(t.Context(), args, &jsonOutput, &stderr, &http.Client{}); code != exitSuccess {
+		t.Fatalf("run() JSON code = %d, stderr = %q", code, stderr.String())
+	}
+	var jsonResult jsonReport
+	if err := json.Unmarshal(jsonOutput.Bytes(), &jsonResult); err != nil {
+		t.Fatalf("json.Unmarshal() error = %v", err)
+	}
+	want := jsonWeekdays(2, 0, 1, 0, 0, 0, 0)
+	if jsonResult.RequestsByWeekday != want {
+		t.Errorf("JSON RequestsByWeekday = %v, want %v", jsonResult.RequestsByWeekday, want)
+	}
+
+	var markdownOutput bytes.Buffer
+	stderr.Reset()
+	args[len(args)-1] = "markdown"
+	if code := run(t.Context(), args, &markdownOutput, &stderr, &http.Client{}); code != exitSuccess {
+		t.Fatalf("run() Markdown code = %d, stderr = %q", code, stderr.String())
+	}
+	for _, row := range []string{"| Monday | 2 |", "| Tuesday | 0 |", "| Wednesday | 1 |", "| Sunday | 0 |"} {
+		if !strings.Contains(markdownOutput.String(), row) {
+			t.Errorf("Markdown report does not contain %q: %s", row, markdownOutput.String())
+		}
 	}
 }
 
@@ -476,4 +522,13 @@ func writeIntegrationLog(t *testing.T, path, content string) {
 	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		t.Fatalf("os.WriteFile() error = %v", err)
 	}
+}
+
+func jsonWeekdays(counts ...uint64) [7]jsonWeekdayRequests {
+	weekdays := [...]string{"Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"}
+	var result [7]jsonWeekdayRequests
+	for i, weekday := range weekdays {
+		result[i] = jsonWeekdayRequests{Weekday: weekday, Count: counts[i]}
+	}
+	return result
 }

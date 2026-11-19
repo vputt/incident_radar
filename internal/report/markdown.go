@@ -18,6 +18,7 @@ func (markdownRenderer) Render(data Data) ([]byte, error) {
 	writeResources(&builder, data.Resources)
 	writeResponseCodes(&builder, data.ResponseCodes)
 	writeProtocols(&builder, data.Protocols)
+	writeRequestsByWeekday(&builder, data.RequestsByWeekday)
 
 	result := strings.TrimRight(builder.String(), "\n") + "\n"
 
@@ -92,6 +93,18 @@ func writeProtocols(builder *strings.Builder, protocols []string) {
 
 	for _, protocol := range protocols {
 		writeMarkdownRow(builder, protocol)
+	}
+
+	builder.WriteByte('\n')
+}
+
+func writeRequestsByWeekday(builder *strings.Builder, weekdays [7]WeekdayRequests) {
+	builder.WriteString("## Requests by weekday\n\n")
+	builder.WriteString("| Weekday | Count |\n")
+	builder.WriteString("|---|---:|\n")
+
+	for _, weekday := range weekdays {
+		writeMarkdownRow(builder, weekday.Weekday, strconv.FormatUint(weekday.Count, 10))
 	}
 
 	builder.WriteByte('\n')

@@ -1,6 +1,7 @@
 package report
 
 import (
+	"incidentradar/internal/stats"
 	"strings"
 	"testing"
 )
@@ -22,7 +23,8 @@ func TestMarkdownRendererRender(t *testing.T) {
 			{Code: 200, Count: 80},
 			{Code: 404, Count: 20},
 		},
-		Protocols: []string{"HTTP/1.1", "HTTP/2.0"},
+		Protocols:         []string{"HTTP/1.1", "HTTP/2.0"},
+		RequestsByWeekday: testWeekdayRequests(10, 20, 30, 40, 0, 0, 0),
 	}
 
 	renderer := markdownRenderer{}
@@ -68,6 +70,18 @@ Total requests: **100**
 |---|
 | HTTP/1.1 |
 | HTTP/2.0 |
+
+## Requests by weekday
+
+| Weekday | Count |
+|---|---:|
+| Monday | 10 |
+| Tuesday | 20 |
+| Wednesday | 30 |
+| Thursday | 40 |
+| Friday | 0 |
+| Saturday | 0 |
+| Sunday | 0 |
 `
 
 	if string(got) != want {
@@ -78,7 +92,7 @@ Total requests: **100**
 func TestMarkdownRendererRenderEmptyData(t *testing.T) {
 	renderer := markdownRenderer{}
 
-	got, err := renderer.Render(Data{})
+	got, err := renderer.Render(NewData(nil, stats.Result{}))
 	if err != nil {
 		t.Fatalf("Render() error = %v", err)
 	}
@@ -112,6 +126,18 @@ Total requests: **0**
 
 | Protocol |
 |---|
+
+## Requests by weekday
+
+| Weekday | Count |
+|---|---:|
+| Monday | 0 |
+| Tuesday | 0 |
+| Wednesday | 0 |
+| Thursday | 0 |
+| Friday | 0 |
+| Saturday | 0 |
+| Sunday | 0 |
 `
 
 	if string(got) != want {

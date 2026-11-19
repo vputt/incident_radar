@@ -51,5 +51,35 @@
     "protocols": [
         "HTTP/1.1",
         "HTTP/2.0"
+    ],
+    "requestsByWeekday": [
+        {
+            "weekday": "Monday",
+            "count": 1
+        },
+        {
+            "weekday": "Tuesday",
+            "count": 0
+        },
+        {
+            "weekday": "Wednesday",
+            "count": 0
+        },
+        {
+            "weekday": "Thursday",
+            "count": 0
+        },
+        {
+            "weekday": "Friday",
+            "count": 1
+        },
+        {
+            "weekday": "Saturday",
+            "count": 3
+        },
+        {
+            "weekday": "Sunday",
+            "count": 2
+        }
     ]
 }

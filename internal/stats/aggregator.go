@@ -5,6 +5,7 @@ import (
 	"incidentradar/internal/nginx"
 	"math/big"
 	"strings"
+	"time"
 )
 
 // Aggregator накапливает данные без сохранения всех записей лога
@@ -17,6 +18,7 @@ type Aggregator struct {
 	maxResponseSize     uint64
 	percentiles         percentileCalculator
 	protocols           map[string]struct{}
+	weekdayCounts       [7]uint64
 }
 
 // NewAggregator создает пустой накопитель статистики
@@ -42,4 +44,6 @@ func (a *Aggregator) Add(record nginx.LogRecord) {
 	if _, exists := a.protocols[record.Protocol]; record.Protocol != "" && !exists {
 		a.protocols[strings.Clone(record.Protocol)] = struct{}{}
 	}
+	weekdayIndex := (int(record.Timestamp.Weekday()) - int(time.Monday) + 7) % 7
+	a.weekdayCounts[weekdayIndex]++
 }
