@@ -32,3 +32,10 @@ Total requests: **7**
 | 304 Not Modified | 1 |
 | 404 Not Found | 1 |
 | 500 Internal Server Error | 1 |
+
+## Protocols
+
+| Protocol |
+|---|
+| HTTP/1.1 |
+| HTTP/2.0 |

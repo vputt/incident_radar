@@ -22,6 +22,7 @@ func TestMarkdownRendererRender(t *testing.T) {
 			{Code: 200, Count: 80},
 			{Code: 404, Count: 20},
 		},
+		Protocols: []string{"HTTP/1.1", "HTTP/2.0"},
 	}
 
 	renderer := markdownRenderer{}
@@ -60,6 +61,13 @@ Total requests: **100**
 |---:|---:|
 | 200 OK | 80 |
 | 404 Not Found | 20 |
+
+## Protocols
+
+| Protocol |
+|---|
+| HTTP/1.1 |
+| HTTP/2.0 |
 `
 
 	if string(got) != want {
@@ -99,6 +107,11 @@ Total requests: **0**
 
 | Code | Count |
 |---:|---:|
+
+## Protocols
+
+| Protocol |
+|---|
 `
 
 	if string(got) != want {

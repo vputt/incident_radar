@@ -25,6 +25,7 @@ func TestJSONRendererRender(t *testing.T) {
 			{Code: 200, Count: 80},
 			{Code: 404, Count: 20},
 		},
+		Protocols: []string{"HTTP/1.1", "HTTP/2.0"},
 	}
 
 	renderer := jsonRenderer{}
@@ -48,7 +49,8 @@ func TestJSONRendererRender(t *testing.T) {
 		"responseCodes": [
 			{"code": 200, "count": 80},
 			{"code": 404, "count": 20}
-		]
+		],
+		"protocols": ["HTTP/1.1", "HTTP/2.0"]
 	}`
 
 	assertJSONEqual(t, got, []byte(want))
@@ -76,7 +78,8 @@ func TestJSONRendererRenderEmptyData(t *testing.T) {
 			"p95": 0
 		},
 		"resources": [],
-		"responseCodes": []
+		"responseCodes": [],
+		"protocols": []
 	}`
 
 	assertJSONEqual(t, got, []byte(want))

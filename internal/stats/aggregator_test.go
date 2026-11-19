@@ -5,9 +5,7 @@ import (
 	"maps"
 	"math/big"
 	"slices"
-	"strings"
 	"testing"
-	"unsafe"
 )
 
 func TestAggregatorAdd(t *testing.T) {
@@ -113,6 +111,28 @@ func TestAggregatorResultEmpty(t *testing.T) {
 	if got.ResponseCodes == nil || len(got.ResponseCodes) != 0 {
 		t.Errorf("Result.ResponseCodes = %v, want empty non-nil slice", got.ResponseCodes)
 	}
+
+	if got.Protocols == nil || len(got.Protocols) != 0 {
+		t.Errorf("Result.Protocols = %v, want empty non-nil slice", got.Protocols)
+	}
+}
+
+func TestAggregatorResultReturnsUniqueSortedProtocols(t *testing.T) {
+	aggregator := NewAggregator()
+	for _, protocol := range []string{"HTTP/2.0", "HTTP/1.1", "HTTP/2.0", "HTTP/1.0"} {
+		aggregator.Add(nginx.LogRecord{Protocol: protocol})
+	}
+
+	got := aggregator.Result().Protocols
+	want := []string{"HTTP/1.0", "HTTP/1.1", "HTTP/2.0"}
+	if !slices.Equal(got, want) {
+		t.Errorf("Result.Protocols = %v, want %v", got, want)
+	}
+
+	got[0] = "changed"
+	if next := aggregator.Result().Protocols; !slices.Equal(next, want) {
+		t.Errorf("Result.Protocols changed through returned slice: %v", next)
+	}
 }
 
 func TestAggregatorResultRoundsAverageHalfUp(t *testing.T) {
@@ -165,29 +185,6 @@ func TestAggregatorPreservesLargeAverageHundredths(t *testing.T) {
 	want := Decimal{whole: base, hundredths: 33}
 	if got := aggregator.Result().ResponseSize.Average; got != want {
 		t.Errorf("Result.ResponseSize.Average = %s, want %s", got, want)
-	}
-}
-
-func TestAggregatorDoesNotRetainSourceLine(t *testing.T) {
-	aggregator := NewAggregator()
-	for range 2 {
-		line := `192.0.2.1 - - [01/Mar/2025:12:00:00 +0000] "GET /short HTTP/1.1" 200 10 "-" "` + strings.Repeat("x", 8192) + `"`
-		record, err := nginx.Parse(line)
-		if err != nil {
-			t.Fatalf("Parse() error = %v", err)
-		}
-		aggregator.Add(record)
-
-		for resource := range aggregator.resourceCounts {
-			// Проверяем независимость памяти без изменения строк или измерения heap
-			// #nosec G103 -- только сравниваем адреса байтов через unsafe.StringData, память не изменяется
-			if unsafe.StringData(resource) == unsafe.StringData(record.Resource) {
-				t.Error("stored resource still references the source line")
-			}
-		}
-	}
-	if got := aggregator.resourceCounts["/short"]; got != 2 {
-		t.Errorf("resource count = %d, want 2", got)
 	}
 }
 

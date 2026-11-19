@@ -22,6 +22,7 @@ type jsonReport struct {
 	ResponseSizeInBytes jsonResponseSize   `json:"responseSizeInBytes"`
 	Resources           []jsonResource     `json:"resources"`
 	ResponseCodes       []jsonResponseCode `json:"responseCodes"`
+	Protocols           []string           `json:"protocols"`
 }
 
 type jsonResponseSize struct {
@@ -79,6 +80,7 @@ func TestRunCreatesJSONReport(t *testing.T) {
 		ResponseCodes: []jsonResponseCode{
 			{Code: 404, Count: 1},
 		},
+		Protocols: []string{"HTTP/2.0"},
 	}
 
 	if !reflect.DeepEqual(got, want) {
@@ -124,6 +126,8 @@ func TestRunCreatesMarkdownReport(t *testing.T) {
 		"| /api/orders/42 | 1 |",
 		"## Response codes",
 		"| 404 Not Found | 1 |",
+		"## Protocols",
+		"| HTTP/2.0 |",
 	}
 	for _, fragment := range wantFragments {
 		if !strings.Contains(reportText, fragment) {
@@ -159,7 +163,7 @@ func TestRunWritesReportsToStdout(t *testing.T) {
 			check: func(t *testing.T, content []byte) {
 				t.Helper()
 
-				if !bytes.Contains(content, []byte("# Incident Radar")) || !bytes.Contains(content, []byte("| 404 Not Found | 1 |")) {
+				if !bytes.Contains(content, []byte("# Incident Radar")) || !bytes.Contains(content, []byte("| 404 Not Found | 1 |")) || !bytes.Contains(content, []byte("| HTTP/2.0 |")) {
 					t.Errorf("Markdown stdout does not contain expected report: %s", content)
 				}
 			},
@@ -215,6 +219,34 @@ func TestRunStdoutKeepsWarningsInStderr(t *testing.T) {
 	}
 	if got.TotalRequestsCount != 1 {
 		t.Errorf("JSON report TotalRequestsCount = %d, want 1", got.TotalRequestsCount)
+	}
+}
+
+func TestRunProtocolsIncludeOnlyFilteredRecords(t *testing.T) {
+	inputPath := filepath.Join(t.TempDir(), "protocols.log")
+	content := strings.Join([]string{
+		`192.0.2.1 - - [01/Mar/2025:12:00:00 +0000] "GET /outside HTTP/1.0" 200 10 "-" "test"`,
+		`192.0.2.1 - - [02/Mar/2025:12:00:00 +0000] "GET /first HTTP/2.0" 200 20 "-" "test"`,
+		`192.0.2.1 - - [02/Mar/2025:13:00:00 +0000] "GET /second HTTP/2.0" 200 30 "-" "test"`,
+		`192.0.2.1 - - [03/Mar/2025:12:00:00 +0000] "GET /third HTTP/1.1" 200 40 "-" "test"`,
+	}, "\n") + "\n"
+	writeIntegrationLog(t, inputPath, content)
+	var stdout bytes.Buffer
+	var stderr bytes.Buffer
+
+	args := []string{"--path", inputPath, "--from", "2025-03-02", "--to", "2025-03-03"}
+	code := run(t.Context(), args, &stdout, &stderr, &http.Client{})
+	if code != exitSuccess {
+		t.Fatalf("run() code = %d, want %d, stderr = %q", code, exitSuccess, stderr.String())
+	}
+
+	var got jsonReport
+	if err := json.Unmarshal(stdout.Bytes(), &got); err != nil {
+		t.Fatalf("json.Unmarshal() error = %v, stdout = %q", err, stdout.String())
+	}
+	want := []string{"HTTP/1.1", "HTTP/2.0"}
+	if !reflect.DeepEqual(got.Protocols, want) {
+		t.Errorf("JSON report Protocols = %v, want %v", got.Protocols, want)
 	}
 }
 

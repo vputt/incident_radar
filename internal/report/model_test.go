@@ -22,6 +22,7 @@ func TestNewData(t *testing.T) {
 			{Code: 200, Count: 80},
 			{Code: 404, Count: 20},
 		},
+		Protocols: []string{"HTTP/1.1", "HTTP/2.0"},
 	}
 	files := []string{"file1.log", "file2.log"}
 
@@ -42,6 +43,7 @@ func TestNewData(t *testing.T) {
 			{Code: 200, Count: 80},
 			{Code: 404, Count: 20},
 		},
+		Protocols: []string{"HTTP/1.1", "HTTP/2.0"},
 	}
 
 	if !reflect.DeepEqual(got, want) {
@@ -58,6 +60,7 @@ func TestNewDataCopiesInputSlices(t *testing.T) {
 		ResponseCodes: []stats.ResponseCodeStats{
 			{Code: 200, Count: 10},
 		},
+		Protocols: []string{"HTTP/1.1"},
 	}
 
 	got := NewData(files, statistics)
@@ -65,6 +68,7 @@ func TestNewDataCopiesInputSlices(t *testing.T) {
 	files[0] = "changed.log"
 	statistics.Resources[0].Resource = "/changed"
 	statistics.ResponseCodes[0].Code = 500
+	statistics.Protocols[0] = "changed"
 
 	if got.Files[0] != "first.log" {
 		t.Error("NewData() Files changed through input slice")
@@ -76,6 +80,10 @@ func TestNewDataCopiesInputSlices(t *testing.T) {
 
 	if got.ResponseCodes[0].Code != 200 {
 		t.Error("NewData() ResponseCodes changed through input slice")
+	}
+
+	if got.Protocols[0] != "HTTP/1.1" {
+		t.Error("NewData() Protocols changed through input slice")
 	}
 }
 
@@ -91,6 +99,7 @@ func TestNewDataEmptyStatistics(t *testing.T) {
 		},
 		Resources:     []Resource{},
 		ResponseCodes: []ResponseCode{},
+		Protocols:     []string{},
 	}
 
 	if !reflect.DeepEqual(got, want) {

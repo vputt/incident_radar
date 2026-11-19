@@ -116,6 +116,10 @@ func testBinaryCreatesJSONReport(t *testing.T, binaryPath string) {
 	if len(got.ResponseCodes) != 1 || got.ResponseCodes[0] != (jsonResponseCode{Code: 404, Count: 1}) {
 		t.Errorf("report ResponseCodes = %+v, want code 404 with count 1", got.ResponseCodes)
 	}
+
+	if !slices.Equal(got.Protocols, []string{"HTTP/2.0"}) {
+		t.Errorf("report Protocols = %v, want [HTTP/2.0]", got.Protocols)
+	}
 }
 
 func testBinaryCreatesMarkdownReport(t *testing.T, binaryPath string) {
@@ -163,6 +167,8 @@ func testBinaryCreatesMarkdownReport(t *testing.T, binaryPath string) {
 		"| /api/orders/42 | 1 |",
 		"## Response codes",
 		"| 404 Not Found | 1 |",
+		"## Protocols",
+		"| HTTP/2.0 |",
 	}
 
 	for _, fragment := range wantFragments {

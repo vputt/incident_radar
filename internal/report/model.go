@@ -12,6 +12,7 @@ type Data struct {
 	ResponseSizeInBytes ResponseSize   `json:"responseSizeInBytes"`
 	Resources           []Resource     `json:"resources"`
 	ResponseCodes       []ResponseCode `json:"responseCodes"`
+	Protocols           []string       `json:"protocols"`
 }
 
 // ResponseSize содержит статистику размеров ответов
@@ -54,6 +55,9 @@ func NewData(files []string, stat stats.Result) Data {
 		}
 	}
 
+	protocolsCopy := make([]string, len(stat.Protocols))
+	copy(protocolsCopy, stat.Protocols)
+
 	return Data{
 		Files:              filesCopy,
 		TotalRequestsCount: stat.TotalRequests,
@@ -64,5 +68,6 @@ func NewData(files []string, stat stats.Result) Data {
 		},
 		Resources:     resourcesCopy,
 		ResponseCodes: responseCodesCopy,
+		Protocols:     protocolsCopy,
 	}
 }

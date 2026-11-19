@@ -16,6 +16,7 @@ type Aggregator struct {
 	responseSizeScratch big.Int
 	maxResponseSize     uint64
 	percentiles         percentileCalculator
+	protocols           map[string]struct{}
 }
 
 // NewAggregator создает пустой накопитель статистики
@@ -23,6 +24,7 @@ func NewAggregator() *Aggregator {
 	return &Aggregator{
 		responseCodes:  make(map[int]uint64),
 		resourceCounts: make(map[string]uint64),
+		protocols:      make(map[string]struct{}),
 		percentiles:    newNearestRank(),
 	}
 }
@@ -37,4 +39,7 @@ func (a *Aggregator) Add(record nginx.LogRecord) {
 	a.responseSizeSum.Add(&a.responseSizeSum, &a.responseSizeScratch)
 	a.maxResponseSize = max(a.maxResponseSize, record.ResponseSize)
 	a.percentiles.Add(record.ResponseSize)
+	if _, exists := a.protocols[record.Protocol]; record.Protocol != "" && !exists {
+		a.protocols[strings.Clone(record.Protocol)] = struct{}{}
+	}
 }

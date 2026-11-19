@@ -14,6 +14,7 @@ type Result struct {
 	ResponseSize  ResponseSizeStats
 	Resources     []ResourceStats
 	ResponseCodes []ResponseCodeStats
+	Protocols     []string
 }
 
 // ResponseSizeStats содержит агрегированные размеры ответов
@@ -46,6 +47,7 @@ func (a *Aggregator) Result() Result {
 		},
 		Resources:     topResources(a.resourceCounts),
 		ResponseCodes: responseCodeStats(a.responseCodes),
+		Protocols:     protocolStats(a.protocols),
 	}
 }
 
@@ -153,4 +155,15 @@ func compareResources(left, right ResourceStats) int {
 	}
 
 	return cmp.Compare(left.Resource, right.Resource)
+}
+
+func protocolStats(protocols map[string]struct{}) []string {
+	result := make([]string, 0, len(protocols))
+
+	for protocol := range protocols {
+		result = append(result, protocol)
+	}
+
+	slices.Sort(result)
+	return result
 }

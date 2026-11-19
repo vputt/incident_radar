@@ -17,6 +17,7 @@ func (markdownRenderer) Render(data Data) ([]byte, error) {
 	writeResponseSizes(&builder, data.ResponseSizeInBytes)
 	writeResources(&builder, data.Resources)
 	writeResponseCodes(&builder, data.ResponseCodes)
+	writeProtocols(&builder, data.Protocols)
 
 	result := strings.TrimRight(builder.String(), "\n") + "\n"
 
@@ -79,6 +80,18 @@ func writeResponseCodes(builder *strings.Builder, codes []ResponseCode) {
 			status += " " + name
 		}
 		writeMarkdownRow(builder, status, count)
+	}
+
+	builder.WriteByte('\n')
+}
+
+func writeProtocols(builder *strings.Builder, protocols []string) {
+	builder.WriteString("## Protocols\n\n")
+	builder.WriteString("| Protocol |\n")
+	builder.WriteString("|---|\n")
+
+	for _, protocol := range protocols {
+		writeMarkdownRow(builder, protocol)
 	}
 
 	builder.WriteByte('\n')
